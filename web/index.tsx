@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { Header, SearchForm, AssetList } from "./components.tsx";
 import type { StoredAsset } from "./asset.ts";
-import { getAssets, insertDemoAsset } from "./db.ts";
+import { getAssets, insertDemoAsset, runQuery } from "./db.ts";
+import { assetQueryFromRequest, buildAssetQuerySql } from "./asset-query.ts";
 
 const app = new Hono();
 app.get("/",  async (c) => {
-  // await insertDemoAsset("Paving Stones");
+   await insertDemoAsset("Paving Stones");
   const assets = await getAssets();
   return c.html(
     <>
@@ -16,12 +17,18 @@ app.get("/",  async (c) => {
   );
 });
 
-app.get("/search", (c) => {
-  const q = c.req.query("q"); // string | undefined
-  console.log("search query:", q);
-  const creators = c.req.queries("creator"); // string[] | undefined — for creator[]=a&creator[]=b
-  console.log("search creators:", creators);
-  return c.json({ q, creators });
+app.get("/search", async (c) => {
+  const query = assetQueryFromRequest(c);
+  const { sql, params } = buildAssetQuerySql(query);
+  const rows = await runQuery(sql, params);
+
+  const assets = rows.map((r) => ({
+    id: r.id as number,
+    title: r.title as string,
+    clicks: r.clicks as number,
+  }));
+
+  return c.html(<AssetList assets={assets} />);
 });
 
 app.get("/go/:id", (c) => {
