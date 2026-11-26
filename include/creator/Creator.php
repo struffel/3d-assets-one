@@ -138,7 +138,6 @@ enum Creator: int
 		return match ($this) {
 			self::AMBIENTCG,
 			self::POLYHAVEN,
-			self::SHARETEXTURES,
 			self::PBR_PX,
 			self::THREE_D_TEXTURES,
 			self::CGBOOKCASE,
@@ -146,6 +145,7 @@ enum Creator: int
 			self::TEXTURECAN,
 			=> CreatorLicenseType::PUBLIC_DOMAIN,
 
+			self::SHARETEXTURES,
 			self::NOEMOTIONHDRS
 			=> CreatorLicenseType::OPEN_LICENSE,
 
