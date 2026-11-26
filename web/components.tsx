@@ -1,3 +1,4 @@
+import type { JSX } from "hono/jsx/jsx-runtime";
 import type { Asset, StoredAsset } from "./asset.ts";
 
 
@@ -5,7 +6,7 @@ type HeaderProps = {
     siteName: string;
 };
 
-export function Header(props: HeaderProps) {
+export function Header(props: HeaderProps): JSX.Element {
     return (
         <header>
             <a href="/" class="logo">{props.siteName}</a>
@@ -17,7 +18,7 @@ export function Header(props: HeaderProps) {
     );
 }
 
-export function AssetList({ assets }: { assets: StoredAsset[] }) {
+export function AssetList({ assets }: { assets: StoredAsset[] }): JSX.Element {
     return (
         <ul>
             {assets.map((a) => (
@@ -28,7 +29,7 @@ export function AssetList({ assets }: { assets: StoredAsset[] }) {
 }
 
 
-export function SearchForm() {
+export function SearchForm(): JSX.Element {
     return (
         <form
             id="asset-filters-form"

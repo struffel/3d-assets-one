@@ -8,7 +8,7 @@ const db = createClient({
     authToken: Bun.env.DB_AUTH_TOKEN, // undefined locally, required for Bunny Database
 });
 
-export async function runQuery(sql: string, params: InValue[] = []) {
+export async function runQuery(sql: string, params: InValue[] = []): Promise<any[]> {
     const result = await db.execute({ sql, args: params });
     return result.rows;
 }

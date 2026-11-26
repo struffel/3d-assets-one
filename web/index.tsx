@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { Header, SearchForm, AssetList } from "./components.tsx";
 import type { StoredAsset } from "./asset.ts";
+import type { AssetQuery } from "./asset-query.ts";
 import { getAssets, insertDemoAsset, runQuery } from "./db.ts";
 import { assetQueryFromRequest, buildAssetQuerySql } from "./asset-query.ts";
 
 const app = new Hono();
 app.get("/",  async (c) => {
-   await insertDemoAsset("Paving Stones");
+  // await insertDemoAsset("Paving Stones");
   const assets = await getAssets();
   return c.html(
     <>
@@ -18,14 +19,16 @@ app.get("/",  async (c) => {
 });
 
 app.get("/search", async (c) => {
-  const query = assetQueryFromRequest(c);
+  const query : AssetQuery = assetQueryFromRequest(c);
   const { sql, params } = buildAssetQuerySql(query);
-  const rows = await runQuery(sql, params);
+  const rows : any[] = await runQuery(sql, params);
 
   const assets = rows.map((r) => ({
     id: r.id as number,
     title: r.title as string,
     clicks: r.clicks as number,
+    type: r.type as StoredAsset["type"],
+    creatorId: r.creatorId as StoredAsset["creatorId"],
   }));
 
   return c.html(<AssetList assets={assets} />);
