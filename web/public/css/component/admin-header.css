@@ -1,0 +1,8 @@
+header {
+	font-size: medium;
+	padding: 10px;
+	margin: auto;
+	height: 5vh;
+	.logo { font-family: 'Red Hat Display', sans-serif; width: 100%; text-align: center; }
+	.navbar { display: inline; justify-content: center; align-items: center; }
+}

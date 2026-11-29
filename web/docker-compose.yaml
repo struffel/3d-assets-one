@@ -15,6 +15,7 @@ services:
       DB_URL: ${DB_URL:-http://db:8080}
       DB_AUTH_TOKEN: ${DB_AUTH_TOKEN:-}
       CDN_URL: ${CDN_URL:-http://localhost:7001}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       PORT: 7000
     ports:
       - "7000:7000"

@@ -1,0 +1,15 @@
+@import url('/css/base.css');
+body {
+	font-size: small;
+	#editor-form { position: sticky; top: 0; background-color: #fff; z-index: 10; }
+	main .editor-row {
+		display: grid;
+		grid-template-columns: 48px 4rem 1fr 3fr 5fr 12rem 11rem 10rem auto 1fr;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 0;
+		border-bottom: 1px solid #ccc;
+		input:not([type="hidden"]), select { width: 100%; box-sizing: border-box; }
+		input[type="hidden"] { display: none; }
+	}
+}

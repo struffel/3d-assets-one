@@ -7,14 +7,17 @@ import { db, migrate, runQuery } from "./db.ts";
 import type { StoredAsset } from "./asset.ts";
 import { creators } from "./creators.ts";
 import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset-types.ts";
+import { admin } from "./admin/index.tsx";
 
 export const app = new Hono();
 const publicDir = resolve(import.meta.dir, "../public");
 app.get("/css/*", serveStatic({ root: publicDir }));
 app.get("/static/*", serveStatic({ root: publicDir }));
 app.get("/js/filters.js", serveStatic({ root: publicDir }));
+app.get("/js/admin.js", serveStatic({ root: publicDir }));
 app.get("/htmx.min.js", async (c) => c.body(await Bun.file(`${import.meta.dir}/../node_modules/htmx.org/dist/htmx.min.js`).text(), 200, { "Content-Type": "text/javascript; charset=utf-8" }));
 app.get("/health", async (c) => { await runQuery("SELECT 1"); return c.json({ ok: true }); });
+app.route("/admin", admin);
 app.get("/", async (c) => {
   const query = assetQueryFromRequest(c);
   const { sql, params } = buildAssetQuerySql(query);

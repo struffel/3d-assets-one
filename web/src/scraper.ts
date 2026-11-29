@@ -1,99 +1,12 @@
 import { Client } from "basic-ftp";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
-import { load } from "cheerio";
 import { db, migrate, runQuery } from "./db.ts";
-import { AssetType, type AssetType as AssetTypeValue } from "./asset-types.ts";
 import { creators, creatorBySlug, type Creator } from "./creators.ts";
-
-type Candidate = { key: string; url: string; title: string; tags: string[]; type: AssetTypeValue; image: string };
-type JsonObject = Record<string, any>;
-const ambientTypes: Record<string, AssetTypeValue> = {
-  Material: 1, Decal: 1, Atlas: 1, PlainTexture: 1, HDRI: 4, HDRIElement: 4,
-  "3DModel": 2, SBSAR: 3, Substance: 3, SculptingBrush: 0, Terrain: 0, Brush: 0,
-};
-
-async function fetchUrl(url: string): Promise<Response> {
-  const parsed = new URL(url);
-  if (parsed.protocol !== "https:") throw new Error(`Not an HTTPS URL: ${url}`);
-  const response = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { "User-Agent": "3Dassets.one indexer (+https://3dassets.one)" } });
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return response;
-}
-async function json(url: string): Promise<any> { return (await fetchUrl(url)).json(); }
-
-async function* ambientCg(): AsyncGenerator<Candidate> {
-  let url = "https://ambientcg.com/api/v2/full_json?limit=100&offset=0&include=displayData,tagData,imageData";
-  const visited = new Set<string>();
-  while (url && !visited.has(url) && visited.size < 200) {
-    visited.add(url);
-    const data = await json(url);
-    if (!Array.isArray(data.foundAssets)) throw new Error("ambientCG returned an invalid asset list");
-    for (const a of data.foundAssets) yield {
-      key: String(a.assetId ?? ""), url: a.shortLink, title: a.displayName,
-      tags: Array.isArray(a.tags) ? a.tags : [], type: ambientTypes[a.dataType] ?? AssetType.Other,
-      image: a.previewImage?.["512-PNG"],
-    };
-    url = data.nextPageHttp ? String(data.nextPageHttp).replace(/^http:/, "https:") : "";
-    if (url && new URL(url).hostname !== "ambientcg.com") throw new Error("Unexpected ambientCG pagination host");
-  }
-}
-
-async function* polyHaven(): AsyncGenerator<Candidate> {
-  const data = await json("https://api.polyhaven.com/assets");
-  if (!data || Array.isArray(data) || typeof data !== "object") throw new Error("Poly Haven returned an invalid asset list");
-  for (const [key, a] of Object.entries(data) as [string, JsonObject][]) yield {
-    key, url: `https://polyhaven.com/a/${encodeURIComponent(key)}`, title: a.name,
-    tags: Array.isArray(a.tags) ? a.tags : [], type: ({ 0: 4, 1: 1, 2: 2 } as Record<number, AssetTypeValue>)[a.type] ?? 0,
-    image: `https://cdn.polyhaven.com/asset_img/thumbs/${encodeURIComponent(key)}.png?height=512`,
-  };
-}
-
-async function* threeDTextures(): AsyncGenerator<Candidate> {
-  for (let page = 1; page <= 200; page++) {
-    const response = await fetch(`https://3dtextures.me/wp-json/wp/v2/posts?_embed&per_page=100&page=${page}&orderby=date`, { signal: AbortSignal.timeout(30000) });
-    if (response.status === 400 && page > 1) return;
-    if (!response.ok) throw new Error(`3D Textures: HTTP ${response.status}`);
-    const posts = await response.json() as JsonObject[];
-    if (!Array.isArray(posts)) throw new Error("3D Textures returned an invalid asset list");
-    if (!posts.length) return;
-    for (const p of posts) {
-      const media = p._embedded?.["wp:featuredmedia"]?.[0];
-      yield { key: String(p.id), url: p.link, title: String(p.title?.rendered ?? "").replace(/<[^>]*>/g, ""),
-        tags: (p._embedded?.["wp:term"] ?? []).flat().map((t: JsonObject) => t.name).filter((t: unknown) => typeof t === "string"),
-        type: AssetType.PbrMaterial, image: media?.media_details?.sizes?.square?.source_url ?? media?.source_url ?? p.jetpack_featured_media_url };
-    }
-  }
-}
-
-async function* tex1Feed(creator: Creator): AsyncGenerator<Candidate> {
-  const base = new URL(creator.url);
-  const list = await (await fetchUrl(new URL("/tex1-list.php", base).href)).text();
-  const urls = [...new Set(list.split(",").map((url) => url.trim()).filter(Boolean))];
-  if (!urls.length) throw new Error(`${creator.name} returned an empty asset list`);
-  for (const rawUrl of urls) {
-    const url = new URL(rawUrl, base);
-    if (url.protocol !== "https:" || (url.hostname !== base.hostname && url.hostname.replace(/^www\./, "") !== base.hostname.replace(/^www\./, ""))) continue;
-    if ((await runQuery("SELECT id FROM Asset WHERE url = ?", [url.href])).length) continue;
-    const html = await (await fetchUrl(url.href)).text();
-    const $ = load(html);
-    const metadata = new Map<string, string>();
-    $("meta").each((_index, element) => {
-      const name = $(element).attr("property") ?? $(element).attr("name");
-      const content = $(element).attr("content");
-      if (name && content) metadata.set(name.toLowerCase(), content);
-    });
-    const type = metadata.get("tex1:type") ?? "";
-    const mappedType = type.startsWith("pbr-") ? AssetType.PbrMaterial : type.startsWith("sbsar-") ? AssetType.SubstanceMaterial : type.startsWith("hdri-") ? AssetType.Hdri : type.startsWith("3d-") ? AssetType.Model3d : AssetType.Other;
-    const image = metadata.get("tex1:preview-image");
-    yield { key: url.href, url: url.href, title: metadata.get("tex1:name") ?? metadata.get("og:title") ?? "",
-      tags: (metadata.get("tex1:tags") ?? "").split(","), type: mappedType, image: image ? new URL(image, url).href : "" };
-  }
-}
-
-export function normalizeTags(values: string[]): string[] {
-  return [...new Set(values.flatMap((v) => v.toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter(Boolean))];
-}
+import { normalizeTags } from "./tags.ts";
+import { adapters } from "./scrapers/index.ts";
+import { fetchUrl, type Candidate } from "./scrapers/shared.ts";
+export { normalizeTags } from "./tags.ts";
 
 async function uploadImage(candidate: Candidate, creator: Creator): Promise<string> {
   if (!candidate.image) throw new Error("Missing thumbnail URL");
@@ -136,35 +49,41 @@ async function indexCandidate(candidate: Candidate, creator: Creator): Promise<b
   } catch (error) { await tx.rollback(); throw error; }
 }
 
-const adapters: Record<string, () => AsyncGenerator<Candidate>> = {
-  ambientcg: ambientCg, polyhaven: polyHaven, "3d-textures": threeDTextures,
-  sharetextures: () => tex1Feed(creatorBySlug("sharetextures")!),
-  texturecan: () => tex1Feed(creatorBySlug("texturecan")!),
-};
 export async function scrapeCreator(creator: Creator, limit: number): Promise<number> {
   let added = 0;
   let failures = 0;
+  await runQuery(`INSERT INTO CreatorAvailability (creatorId, lastChecked, failedAttempts) VALUES (?, CURRENT_TIMESTAMP, 0)
+    ON CONFLICT(creatorId) DO UPDATE SET lastChecked=CURRENT_TIMESTAMP`, [creator.id]);
   try {
-    for await (const candidate of adapters[creator.slug]!()) {
+    const isIndexed = async (key: string, url: string) => (await runQuery(
+      "SELECT id FROM Asset WHERE (creatorId = ? AND creatorGivenId = ?) OR url = ?", [creator.id, key, url],
+    )).length > 0;
+    for await (const candidate of adapters[creator.slug]!(isIndexed)) {
       try { if (await indexCandidate(candidate, creator)) added++; }
       catch (error) { failures++; console.error(`${creator.slug}: ${candidate.key}:`, error); }
       if (added >= limit || failures >= 10) break;
     }
     if (failures) throw new Error(`${failures} asset(s) failed; they will be retried`);
-    await runQuery(`INSERT INTO ScrapeStatus (creatorId, lastChecked, lastSuccess, lastError, added) VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL, ?)
-      ON CONFLICT(creatorId) DO UPDATE SET lastChecked=CURRENT_TIMESTAMP, lastSuccess=CURRENT_TIMESTAMP, lastError=NULL, added=excluded.added`, [creator.id, added]);
+    await db.batch([
+      { sql: `INSERT INTO ScrapeStatus (creatorId, lastChecked, lastSuccess, lastError, added) VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, NULL, ?)
+        ON CONFLICT(creatorId) DO UPDATE SET lastChecked=CURRENT_TIMESTAMP, lastSuccess=CURRENT_TIMESTAMP, lastError=NULL, added=excluded.added`, args: [creator.id, added] },
+      { sql: "UPDATE CreatorAvailability SET lastAvailable=CURRENT_TIMESTAMP, failedAttempts=0 WHERE creatorId=?", args: [creator.id] },
+    ], "write");
     console.log(`${creator.name}: indexed ${added} assets`);
     return added;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await runQuery(`INSERT INTO ScrapeStatus (creatorId, lastChecked, lastError, added) VALUES (?, CURRENT_TIMESTAMP, ?, ?)
-      ON CONFLICT(creatorId) DO UPDATE SET lastChecked=CURRENT_TIMESTAMP, lastError=excluded.lastError, added=excluded.added`, [creator.id, message, added]);
+    await db.batch([
+      { sql: `INSERT INTO ScrapeStatus (creatorId, lastChecked, lastError, added) VALUES (?, CURRENT_TIMESTAMP, ?, ?)
+        ON CONFLICT(creatorId) DO UPDATE SET lastChecked=CURRENT_TIMESTAMP, lastError=excluded.lastError, added=excluded.added`, args: [creator.id, message, added] },
+      { sql: "UPDATE CreatorAvailability SET failedAttempts=failedAttempts + 1 WHERE creatorId=?", args: [creator.id] },
+    ], "write");
     throw error;
   }
 }
 
 async function main() {
-  const requested = process.argv[2] ?? process.env.SCRAPE_CREATOR ?? "all";
+  const requested = process.argv.slice(2).find((arg) => arg !== "--once") ?? process.env.SCRAPE_CREATOR ?? "all";
   const selected = requested === "all" ? creators.filter((c) => c.supported) : [creatorBySlug(requested)].filter((c): c is Creator => !!c && !!c.supported);
   if (!selected.length) throw new Error(`Unknown creator: ${requested}`);
   const configuredLimit = Number(process.env.SCRAPE_LIMIT ?? 25);

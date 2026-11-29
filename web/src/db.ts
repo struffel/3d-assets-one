@@ -15,7 +15,8 @@ export async function migrate() {
       creatorId INTEGER NOT NULL, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL,
       typeId INTEGER NOT NULL, thumbnail TEXT NOT NULL,
       date TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, clicks INTEGER NOT NULL DEFAULT 0,
-      state INTEGER NOT NULL DEFAULT 1, UNIQUE (creatorId, creatorGivenId)
+      state INTEGER NOT NULL DEFAULT 1, lastSuccessfulValidation TEXT,
+      UNIQUE (creatorId, creatorGivenId)
     )`,
     `CREATE TABLE IF NOT EXISTS Tag (
       assetId INTEGER NOT NULL REFERENCES Asset(id) ON DELETE CASCADE,
@@ -27,5 +28,19 @@ export async function migrate() {
       creatorId INTEGER PRIMARY KEY, lastChecked TEXT, lastSuccess TEXT,
       lastError TEXT, added INTEGER NOT NULL DEFAULT 0
     )`,
+    `CREATE TABLE IF NOT EXISTS CreatorAvailability (
+      creatorId INTEGER PRIMARY KEY, lastChecked TEXT, lastAvailable TEXT,
+      failedAttempts INTEGER NOT NULL DEFAULT 0
+    )`,
+    `INSERT OR IGNORE INTO CreatorAvailability (creatorId, lastChecked, lastAvailable, failedAttempts)
+      SELECT creatorId, lastChecked, lastSuccess, CASE WHEN lastError IS NULL THEN 0 ELSE 1 END FROM ScrapeStatus`,
   ], "write");
+  // Existing deployments predate the validation timestamp. Both services can
+  // migrate concurrently, so tolerate a competing successful ALTER TABLE.
+  if (!(await runQuery("PRAGMA table_info(Asset)")).some((row) => row.name === "lastSuccessfulValidation")) {
+    try { await db.execute("ALTER TABLE Asset ADD COLUMN lastSuccessfulValidation TEXT"); }
+    catch (error) {
+      if (!(await runQuery("PRAGMA table_info(Asset)")).some((row) => row.name === "lastSuccessfulValidation")) throw error;
+    }
+  }
 }
