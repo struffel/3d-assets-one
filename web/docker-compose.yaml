@@ -24,7 +24,7 @@ services:
 
   scraper:
     build: .
-    command: ["bun", "run", "scraper.ts"]
+    command: ["bun", "run", "src/scraper.ts"]
     environment:
       DB_URL: ${DB_URL:-http://db:8080}
       DB_AUTH_TOKEN: ${DB_AUTH_TOKEN:-}

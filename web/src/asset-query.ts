@@ -12,14 +12,14 @@ export function assetQueryFromRequest(c: Context): AssetQuery {
   const license = c.req.query("license") ?? "any";
   const sort = c.req.query("sort");
   const rawOffset = Number(c.req.query("offset") ?? 0);
-  return { tags, types, creators: selected, license, sort: isAssetSorting(sort) ? sort : "latest", limit: 48, offset: Number.isSafeInteger(rawOffset) ? Math.max(0, Math.min(rawOffset, 1000000)) : 0 };
+  return { tags, types, creators: selected, license, sort: isAssetSorting(sort) ? sort : "popular", limit: 48, offset: Number.isSafeInteger(rawOffset) ? Math.max(0, Math.min(rawOffset, 1000000)) : 0 };
 }
 const SORT_SQL: Record<AssetSorting, string> = {
   latest: "Asset.date DESC, Asset.id DESC", oldest: "Asset.date ASC, Asset.id ASC",
   popular: "(Asset.clicks * 1.0 / (MAX(julianday('now') - julianday(Asset.date), 0) + 1)) DESC, Asset.id DESC",
   random: "RANDOM()",
 };
-export function buildAssetQuerySql(query: AssetQuery) {
+function buildFilters(query: AssetQuery, includeCreators: boolean) {
   const conditions = ["Asset.state = 1"];
   const params: InValue[] = [];
   for (const tag of query.tags) {
@@ -30,7 +30,7 @@ export function buildAssetQuerySql(query: AssetQuery) {
     conditions.push(`Asset.typeId IN (${query.types.map(() => "?").join(",")})`);
     params.push(...query.types);
   }
-  if (query.creators.length) {
+  if (includeCreators && query.creators.length) {
     conditions.push(`Asset.creatorId IN (${query.creators.map(() => "?").join(",")})`);
     params.push(...query.creators);
   }
@@ -39,6 +39,14 @@ export function buildAssetQuerySql(query: AssetQuery) {
     conditions.push(`Asset.creatorId IN (${ids.map(() => "?").join(",") || "NULL"})`);
     params.push(...ids);
   }
+  return { where: conditions.join(" AND "), params };
+}
+export function buildAssetQuerySql(query: AssetQuery) {
+  const { where, params } = buildFilters(query, true);
   params.push(query.limit + 1, query.offset);
-  return { sql: `SELECT Asset.* FROM Asset WHERE ${conditions.join(" AND ")} ORDER BY ${SORT_SQL[query.sort]} LIMIT ? OFFSET ?`, params };
+  return { sql: `SELECT Asset.* FROM Asset WHERE ${where} ORDER BY ${SORT_SQL[query.sort]} LIMIT ? OFFSET ?`, params };
+}
+export function buildCreatorCountSql(query: AssetQuery) {
+  const { where, params } = buildFilters(query, false);
+  return { sql: `SELECT Asset.creatorId, COUNT(*) AS count FROM Asset WHERE ${where} GROUP BY Asset.creatorId`, params };
 }

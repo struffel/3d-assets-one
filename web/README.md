@@ -16,7 +16,7 @@ Open <http://localhost:7000>. The local CDN is at <http://localhost:7001>. Port 
 For a small ambientCG-only test run:
 
 ```sh
-docker compose run --rm -e SCRAPE_LIMIT=5 scraper bun run scraper.ts ambientcg --once
+docker compose run --rm -e SCRAPE_LIMIT=5 scraper bun run src/scraper.ts ambientcg --once
 ```
 
 Running this alongside the scheduled scraper is safe for database inserts, but stopping the scheduled scraper first avoids redundant downloads. Repeat runs skip indexed URLs; failures are retried on subsequent runs. `docker compose logs scraper` shows failures per source. To stop the stack use `docker compose down`. Adding `-v` also **deletes the database volume**; it does not delete the thumbnail directory.
@@ -43,10 +43,12 @@ The FTP account must be able to create directories and upload files in the CDN's
 
 ## Running and testing without Compose
 
-Install Bun and run `bun install`, `bun run check`, and `bun test`. The tests use an isolated in-memory database and do not contact external websites. The app defaults to `file:./data/3d1.db` if `DB_URL` is unset; run `bun run start` to start it. The scraper requires a reachable FTP server even when using a local database. Use `bun run scraper.ts ambientcg --once` for a single pass or omit `--once` for the scheduled loop. The app and scraper initialize their own schema on startup; `bun run migrate` can also initialize it explicitly.
+Install Bun and run `bun install`, `bun run check`, and `bun test`. The tests use an isolated in-memory database and do not contact external websites. The app defaults to `file:./data/3d1.db` if `DB_URL` is unset; run `bun run start` to start it. The scraper requires a reachable FTP server even when using a local database. Use `bun run src/scraper.ts ambientcg --once` for a single pass or omit `--once` for the scheduled loop. The app and scraper initialize their own schema on startup; `bun run migrate` can also initialize it explicitly.
+
+Application code is in `src/`, tests in `tests/`, and all browser assets, including the CSS, creator icons, favicons, and Red Hat fonts, are in `public/`. The fonts are distributed under the SIL Open Font License; their licenses are included alongside them. Docker Compose builds using this directory as its complete build context. The project can be built and run independently of the PHP site and its files.
 
 ## Scope and behavior
 
-The TypeScript index currently supports ambientCG, Poly Haven, 3D Textures, Share Textures, and Texture Can. Other PHP source adapters, the PHP admin/validation tools, RSS, and import of the existing PHP database are not yet ported. An upstream site changing its API or blocking requests can cause a source to fail without stopping other sources. The scraper adds new assets; it does not yet update or remove previously indexed assets. Thumbnail upload precedes the database transaction, so an interrupted insert can leave an unused file, but cannot create an asset with an upload that failed. Search uses normalized whole-word tags, all of which must match. Sorting by popularity uses clicks adjusted for asset age.
+The TypeScript index currently supports ambientCG, Poly Haven, 3D Textures, Share Textures, and Texture Can. The original creator list remains visible, but unsupported sources are not scraped yet and are marked on the creators page. Other PHP source adapters, the PHP admin/validation tools, RSS, and import of the existing PHP database are not yet ported. An upstream site changing its API or blocking requests can cause a source to fail without stopping other sources. The scraper adds new assets; it does not yet update or remove previously indexed assets. Thumbnail upload precedes the database transaction, so an interrupted insert can leave an unused file, but cannot create an asset with an upload that failed. Search uses normalized whole-word tags, all of which must match. Sorting by popularity uses clicks adjusted for asset age.
 
 Public endpoints include `/`, `/go/:id`, `/about-site`, `/about-creators`, `/api/v2/assets`, `/api/v2/creators`, `/api/v2/types`, and `/health`. The TypeScript API is independent of the PHP API and does not promise identical response formats. Asset downloads and licenses remain the responsibility of the original creators; always check the linked license before use.

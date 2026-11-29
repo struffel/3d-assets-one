@@ -1,19 +1,30 @@
 import { Hono } from "hono";
+import { serveStatic } from "hono/bun";
+import { resolve } from "node:path";
 import { Layout, SearchForm, AssetList, AboutSite, AboutCreators } from "./components.tsx";
-import { assetQueryFromRequest, buildAssetQuerySql } from "./asset-query.ts";
+import { assetQueryFromRequest, buildAssetQuerySql, buildCreatorCountSql } from "./asset-query.ts";
 import { db, migrate, runQuery } from "./db.ts";
 import type { StoredAsset } from "./asset.ts";
 import { creators } from "./creators.ts";
 import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset-types.ts";
 
 export const app = new Hono();
-app.get("/style.css", async (c) => c.body(await Bun.file(`${import.meta.dir}/style.css`).text(), 200, { "Content-Type": "text/css; charset=utf-8" }));
-app.get("/htmx.min.js", async (c) => c.body(await Bun.file(`${import.meta.dir}/node_modules/htmx.org/dist/htmx.min.js`).text(), 200, { "Content-Type": "text/javascript; charset=utf-8" }));
+const publicDir = resolve(import.meta.dir, "../public");
+app.get("/css/*", serveStatic({ root: publicDir }));
+app.get("/static/*", serveStatic({ root: publicDir }));
+app.get("/js/filters.js", serveStatic({ root: publicDir }));
+app.get("/htmx.min.js", async (c) => c.body(await Bun.file(`${import.meta.dir}/../node_modules/htmx.org/dist/htmx.min.js`).text(), 200, { "Content-Type": "text/javascript; charset=utf-8" }));
 app.get("/health", async (c) => { await runQuery("SELECT 1"); return c.json({ ok: true }); });
 app.get("/", async (c) => {
   const query = assetQueryFromRequest(c);
   const { sql, params } = buildAssetQuerySql(query);
   const rows = await runQuery(sql, params);
+  const countQuery = buildCreatorCountSql(query);
+  const countRows = await runQuery(countQuery.sql, countQuery.params);
+  const counts = Object.fromEntries(countRows.map((row) => [Number(row.creatorId), Number(row.count)]));
+  const totalRows = await runQuery("SELECT COUNT(*) AS count, COUNT(DISTINCT creatorId) AS sources FROM Asset WHERE state = 1");
+  const total = Number(totalRows[0]?.count ?? 0);
+  const sourceCount = Number(totalRows[0]?.sources ?? 0);
   const assets = rows.slice(0, query.limit).map((row) => ({ id: Number(row.id), title: String(row.title), url: String(row.url), typeId: Number(row.typeId), creatorId: Number(row.creatorId), thumbnail: String(row.thumbnail), date: String(row.date), clicks: Number(row.clicks) } as StoredAsset));
   let nextUrl: string | undefined;
   if (rows.length > query.limit) {
@@ -21,9 +32,9 @@ app.get("/", async (c) => {
     params.set("offset", String(query.offset + query.limit));
     nextUrl = `/?${params}`;
   }
-  const list = <AssetList assets={assets} nextUrl={nextUrl} />;
+  const list = <AssetList assets={assets} nextUrl={nextUrl} query={query} counts={counts} total={total} sourceCount={sourceCount} updateCounts={c.req.header("HX-Request") === "true" && query.offset === 0} />;
   if (c.req.header("HX-Request") === "true") return c.html(list);
-  return c.html(<Layout><div class="page-layout"><SearchForm query={query} /><main id="results">{list}</main></div></Layout>);
+  return c.html(<Layout page="index"><SearchForm query={query} counts={counts} /><main id="results">{list}</main></Layout>);
 });
 app.get("/go/:id", async (c) => {
   const id = c.req.param("id");

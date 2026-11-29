@@ -1,12 +1,12 @@
 {
   "name": "web",
-  "module": "index.tsx",
+  "module": "src/index.tsx",
   "type": "module",
   "private": true,
   "scripts": {
-    "start": "bun run index.tsx",
-    "scrape": "bun run scraper.ts",
-    "migrate": "bun run migrate.ts",
+    "start": "bun run src/index.tsx",
+    "scrape": "bun run src/scraper.ts",
+    "migrate": "bun run src/migrate.ts",
     "check": "tsc --noEmit",
     "test": "bun test"
   },

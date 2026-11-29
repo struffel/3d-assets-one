@@ -1,5 +1,7 @@
 import { createClient, type InValue } from "@libsql/client";
+import { mkdirSync } from "node:fs";
 
+if (!process.env.DB_URL) mkdirSync("./data", { recursive: true });
 export const db = createClient({ url: process.env.DB_URL ?? "file:./data/3d1.db", authToken: process.env.DB_AUTH_TOKEN || undefined });
 export async function runQuery(sql: string, args: InValue[] = []) {
   return (await db.execute({ sql, args })).rows;

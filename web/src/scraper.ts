@@ -165,7 +165,7 @@ export async function scrapeCreator(creator: Creator, limit: number): Promise<nu
 
 async function main() {
   const requested = process.argv[2] ?? process.env.SCRAPE_CREATOR ?? "all";
-  const selected = requested === "all" ? creators : [creatorBySlug(requested)].filter((c): c is Creator => !!c);
+  const selected = requested === "all" ? creators.filter((c) => c.supported) : [creatorBySlug(requested)].filter((c): c is Creator => !!c && !!c.supported);
   if (!selected.length) throw new Error(`Unknown creator: ${requested}`);
   const configuredLimit = Number(process.env.SCRAPE_LIMIT ?? 25);
   const limit = Number.isSafeInteger(configuredLimit) && configuredLimit > 0 ? Math.min(configuredLimit, 500) : 25;
