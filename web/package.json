@@ -1,16 +1,24 @@
 {
   "name": "web",
-  "module": "index.ts",
+  "module": "index.tsx",
   "type": "module",
   "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
+  "scripts": {
+    "start": "bun run index.tsx",
+    "scrape": "bun run scraper.ts",
+    "migrate": "bun run migrate.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
   },
-  "peerDependencies": {
+  "devDependencies": {
+    "@types/bun": "latest",
     "typescript": "^5"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
-    "hono": "^4.13.2"
+    "hono": "^4.13.2",
+    "basic-ftp": "^5.0.5",
+    "htmx.org": "^2.0.8",
+    "cheerio": "^1.0.0"
   }
 }

@@ -1,5 +1,7 @@
 # dependencies (bun install)
 node_modules
+data/thumbnails/
+data/*.db*
 
 # output
 out

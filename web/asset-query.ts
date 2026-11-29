@@ -1,65 +1,44 @@
-// asset-query.ts
 import type { Context } from "hono";
-import { isAssetType, type AssetType } from "./asset-types.ts";
-import { isAssetSorting, type AssetSorting } from "./asset-sorting.ts";
 import type { InValue } from "@libsql/client";
+import { assetTypeFromSlug, type AssetType } from "./asset-types.ts";
+import { creatorBySlug, creators } from "./creators.ts";
+import { isAssetSorting, type AssetSorting } from "./asset-sorting.ts";
 
-
-export type AssetQuery = {
-  tags: string[];
-  types: AssetType[];
-  sort: AssetSorting;
-  limit: number;
-  offset: number;
-};
-
+export type AssetQuery = { tags: string[]; types: AssetType[]; creators: number[]; license: string; sort: AssetSorting; limit: number; offset: number };
 export function assetQueryFromRequest(c: Context): AssetQuery {
-  const rawQ = c.req.query("q") ?? "";
-  const tags = rawQ.split(/[\s,]+/).filter((tag) => tag.length > 0);
-
-  const types = (c.req.queries("type") ?? []).filter(isAssetType);
-
-  const sortParam = c.req.query("sort");
-  const sort = isAssetSorting(sortParam) ? sortParam : "latest";
-
-  const limit = Math.min(Number(c.req.query("limit") ?? 150), 500);
-  const offset = Number(c.req.query("offset") ?? 0);
-
-  return { tags, types, sort, limit, offset };
+  const tags = (c.req.query("q") ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 20);
+  const types = [...(c.req.queries("type") ?? []), ...(c.req.queries("type[]") ?? [])].map(assetTypeFromSlug).filter((v): v is AssetType => v !== undefined);
+  const selected = [...(c.req.queries("creator") ?? []), ...(c.req.queries("creator[]") ?? [])].map(creatorBySlug).filter((v) => v !== undefined).map((v) => v.id);
+  const license = c.req.query("license") ?? "any";
+  const sort = c.req.query("sort");
+  const rawOffset = Number(c.req.query("offset") ?? 0);
+  return { tags, types, creators: selected, license, sort: isAssetSorting(sort) ? sort : "latest", limit: 48, offset: Number.isSafeInteger(rawOffset) ? Math.max(0, Math.min(rawOffset, 1000000)) : 0 };
 }
-
-const SORT_SQL: Record<AssetQuery["sort"], string> = {
-  latest: "Asset.date DESC",
-  popular: "Asset.clicks DESC",
-  oldest: "Asset.date ASC",
+const SORT_SQL: Record<AssetSorting, string> = {
+  latest: "Asset.date DESC, Asset.id DESC", oldest: "Asset.date ASC, Asset.id ASC",
+  popular: "(Asset.clicks * 1.0 / (MAX(julianday('now') - julianday(Asset.date), 0) + 1)) DESC, Asset.id DESC",
+  random: "RANDOM()",
 };
-
-export function buildAssetQuerySql(query: AssetQuery): { sql: string; params: InValue[] } {
-  const conditions: string[] = [];
+export function buildAssetQuerySql(query: AssetQuery) {
+  const conditions = ["Asset.state = 1"];
   const params: InValue[] = [];
-
   for (const tag of query.tags) {
     conditions.push("EXISTS (SELECT 1 FROM Tag WHERE Tag.assetId = Asset.id AND Tag.tag = ?)");
     params.push(tag);
   }
-
-  if (query.types.length > 0) {
-    const placeholders = query.types.map(() => "?").join(", ");
-    conditions.push(`Asset.type IN (${placeholders})`);
+  if (query.types.length) {
+    conditions.push(`Asset.typeId IN (${query.types.map(() => "?").join(",")})`);
     params.push(...query.types);
   }
-
-  const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  const sql = `
-    SELECT Asset.id, Asset.title, Asset.clicks
-    FROM Asset
-    ${whereClause}
-    ORDER BY ${SORT_SQL[query.sort]}
-    LIMIT ? OFFSET ?
-  `;
-  params.push(query.limit, query.offset);
-
-  return { sql, params };
+  if (query.creators.length) {
+    conditions.push(`Asset.creatorId IN (${query.creators.map(() => "?").join(",")})`);
+    params.push(...query.creators);
+  }
+  if (query.license === "public-domain" || query.license === "open") {
+    const ids = creators.filter((c) => c.license === "public-domain" || (query.license === "open" && c.license === "open")).map((c) => c.id);
+    conditions.push(`Asset.creatorId IN (${ids.map(() => "?").join(",") || "NULL"})`);
+    params.push(...ids);
+  }
+  params.push(query.limit + 1, query.offset);
+  return { sql: `SELECT Asset.* FROM Asset WHERE ${conditions.join(" AND ")} ORDER BY ${SORT_SQL[query.sort]} LIMIT ? OFFSET ?`, params };
 }
-
