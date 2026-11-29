@@ -1,4 +1,4 @@
-import type { AssetType } from "../asset-types.ts";
+import type { AssetType } from "../asset/asset-type.ts";
 
 export type Candidate = { key: string; url: string; title: string; tags: string[]; type: AssetType; image: string };
 export type IsIndexed = (key: string, url: string) => Promise<boolean>;

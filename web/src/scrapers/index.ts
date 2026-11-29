@@ -1,4 +1,4 @@
-import { creatorBySlug } from "../creators.ts";
+import { creatorBySlug } from "../creator/creator.ts";
 import { ambientCg } from "./ambientcg.ts";
 import { polyHaven } from "./polyhaven.ts";
 import { threeDTextures } from "./3d-textures.ts";

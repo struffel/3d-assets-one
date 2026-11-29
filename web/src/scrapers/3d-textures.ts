@@ -1,4 +1,4 @@
-import { AssetType } from "../asset-types.ts";
+import { AssetType } from "../asset/asset-type.ts";
 import type { Candidate, JsonObject } from "./shared.ts";
 
 export async function* threeDTextures(): AsyncGenerator<Candidate> {

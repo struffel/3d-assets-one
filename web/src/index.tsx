@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { resolve } from "node:path";
 import { Layout, SearchForm, AssetList, AboutSite, AboutCreators } from "./components.tsx";
-import { assetQueryFromRequest, buildAssetQuerySql, buildCreatorCountSql } from "./asset-query.ts";
+import { assetQueryFromRequest, buildAssetQuerySql, buildCreatorCountSql } from "./asset/asset-query.ts";
 import { db, migrate, runQuery } from "./db.ts";
-import type { StoredAsset } from "./asset.ts";
-import { creators } from "./creators.ts";
-import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset-types.ts";
+import type { StoredAsset } from "./asset/asset.ts";
+import { creators } from "./creator/creator.ts";
+import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset/asset-type.ts";
 import { admin } from "./admin/index.tsx";
 
 export const app = new Hono();

@@ -1,8 +1,8 @@
 import type { Child } from "hono/jsx";
-import { type StoredAsset, getThumbnailUrl } from "./asset.ts";
-import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset-types.ts";
-import type { AssetQuery } from "./asset-query.ts";
-import { creators, creatorById } from "./creators.ts";
+import { type StoredAsset, getThumbnailUrl } from "./asset/asset.ts";
+import { AssetType, assetTypeSlug, assetTypeTitle } from "./asset/asset-type.ts";
+import type { AssetQuery } from "./asset/asset-query.ts";
+import { creators, creatorById } from "./creator/creator.ts";
 
 type Counts = Record<number, number>;
 

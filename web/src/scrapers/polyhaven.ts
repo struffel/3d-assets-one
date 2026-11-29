@@ -1,4 +1,4 @@
-import type { AssetType } from "../asset-types.ts";
+import type { AssetType } from "../asset/asset-type.ts";
 import { json, type Candidate, type JsonObject } from "./shared.ts";
 
 export async function* polyHaven(): AsyncGenerator<Candidate> {

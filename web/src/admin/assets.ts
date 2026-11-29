@@ -1,8 +1,8 @@
 import type { InValue } from "@libsql/client";
 import { db, runQuery } from "../db.ts";
-import { creatorBySlug } from "../creators.ts";
+import { creatorBySlug } from "../creator/creator.ts";
 import { normalizeTags } from "../tags.ts";
-import type { AssetType } from "../asset-types.ts";
+import type { AssetType } from "../asset/asset-type.ts";
 
 export const statuses = [
   { value: -1, name: "MANUALLY_BLOCKED" }, { value: 0, name: "PENDING" }, { value: 1, name: "ACTIVE" },

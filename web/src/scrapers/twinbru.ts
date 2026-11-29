@@ -1,4 +1,4 @@
-import { AssetType } from "../asset-types.ts";
+import { AssetType } from "../asset/asset-type.ts";
 import { json, type Candidate, type IsIndexed } from "./shared.ts";
 
 const base = "https://textures.twinbru.com";

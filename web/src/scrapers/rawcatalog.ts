@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import { AssetType } from "../asset-types.ts";
+import { AssetType } from "../asset/asset-type.ts";
 import { fetchUrl, type Candidate } from "./shared.ts";
 
 const feed = "https://rawcatalog.com/freeset.xml";

@@ -1,7 +1,7 @@
 import type { Child } from "hono/jsx";
-import { getThumbnailUrl } from "../asset.ts";
-import { AssetType, assetTypeTitle } from "../asset-types.ts";
-import { creators, creatorById } from "../creators.ts";
+import { getThumbnailUrl } from "../asset/asset.ts";
+import { AssetType, assetTypeTitle } from "../asset/asset-type.ts";
+import { creators, creatorById } from "../creator/creator.ts";
 import { statuses, sortings, type AdminQuery, type EditorAsset } from "./assets.ts";
 
 export type Availability = { creatorId: number; lastChecked: string; lastAvailable: string | null; failedAttempts: number };

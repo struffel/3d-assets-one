@@ -1,4 +1,4 @@
-import { AssetType, type AssetType as AssetTypeValue } from "../asset-types.ts";
+import { AssetType, type AssetType as AssetTypeValue } from "../asset/asset-type.ts";
 import { json, type Candidate } from "./shared.ts";
 
 const ambientTypes: Record<string, AssetTypeValue> = {

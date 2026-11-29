@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { AssetType } from "../src/asset-types.ts";
+import { AssetType } from "../src/asset/asset-type.ts";
 import { noEmotionHdrs } from "../src/scrapers/noemotionhdrs.ts";
 import { rawCatalog } from "../src/scrapers/rawcatalog.ts";
 import { locationTextures } from "../src/scrapers/location-textures.ts";

@@ -1,5 +1,5 @@
 import { load } from "cheerio";
-import { AssetType } from "../asset-types.ts";
+import { AssetType } from "../asset/asset-type.ts";
 import { fetchUrl, type Candidate, type IsIndexed } from "./shared.ts";
 
 const indexUrl = "https://www.cgbookcase.com/textures/";

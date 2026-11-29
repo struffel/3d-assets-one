@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { AssetType } from "../src/asset-types.ts";
+import { AssetType } from "../src/asset/asset-type.ts";
 import { pbrPx } from "../src/scrapers/pbr-px.ts";
 import { gpuopenMatlib } from "../src/scrapers/gpuopen-matlib.ts";
 import { texturesCom } from "../src/scrapers/textures-com.ts";

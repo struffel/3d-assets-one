@@ -4,8 +4,8 @@ const { app } = await import("../src/index.tsx");
 const { db, migrate } = await import("../src/db.ts");
 const { normalizeTags } = await import("../src/scraper.ts");
 const { scrapeCreator } = await import("../src/scraper.ts");
-const { creatorBySlug } = await import("../src/creators.ts");
-const { creators } = await import("../src/creators.ts");
+const { creatorBySlug } = await import("../src/creator/creator.ts");
+const { creators } = await import("../src/creator/creator.ts");
 const { adapters } = await import("../src/scrapers/index.ts");
 const savedAdminPassword = process.env.ADMIN_PASSWORD;
 

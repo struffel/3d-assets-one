@@ -19,28 +19,32 @@ services:
       PORT: 7000
     ports:
       - "7000:7000"
+    volumes:
+      - .:/app
+      - /app/node_modules
     depends_on:
       - db
     restart: unless-stopped
+    command: ["bun", "--hot", "run", "src/index.tsx"]
 
-  scraper:
-    build: .
-    command: ["bun", "run", "src/scraper.ts"]
-    environment:
-      DB_URL: ${DB_URL:-http://db:8080}
-      DB_AUTH_TOKEN: ${DB_AUTH_TOKEN:-}
-      FTP_HOST: ${FTP_HOST:-ftp}
-      FTP_PORT: ${FTP_PORT:-21}
-      FTP_USER: ${FTP_USER:-thumbnails}
-      FTP_PASSWORD: ${FTP_PASSWORD:-development}
-      FTP_SECURE: ${FTP_SECURE:-false}
-      SCRAPE_CREATOR: ${SCRAPE_CREATOR:-all}
-      SCRAPE_LIMIT: ${SCRAPE_LIMIT:-25}
-      SCRAPE_INTERVAL_SECONDS: ${SCRAPE_INTERVAL_SECONDS:-3600}
-    depends_on:
-      - db
-      - ftp
-    restart: unless-stopped
+#  scraper:
+#    build: .
+#    command: ["bun", "run", "src/scraper.ts"]
+#    environment:
+#      DB_URL: ${DB_URL:-http://db:8080}
+#      DB_AUTH_TOKEN: ${DB_AUTH_TOKEN:-}
+#      FTP_HOST: ${FTP_HOST:-ftp}
+#      FTP_PORT: ${FTP_PORT:-21}
+#      FTP_USER: ${FTP_USER:-thumbnails}
+#      FTP_PASSWORD: ${FTP_PASSWORD:-development}
+#      FTP_SECURE: ${FTP_SECURE:-false}
+#      SCRAPE_CREATOR: ${SCRAPE_CREATOR:-all}
+#      SCRAPE_LIMIT: ${SCRAPE_LIMIT:-25}
+#      SCRAPE_INTERVAL_SECONDS: ${SCRAPE_INTERVAL_SECONDS:-3600}
+#    depends_on:
+#      - db
+#      - ftp
+#    restart: unless-stopped
 
   ftp:
     image: stilliard/pure-ftpd:hardened

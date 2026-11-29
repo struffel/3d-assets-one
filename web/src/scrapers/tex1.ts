@@ -1,7 +1,7 @@
 import { load } from "cheerio";
 import { runQuery } from "../db.ts";
-import { AssetType } from "../asset-types.ts";
-import type { Creator } from "../creators.ts";
+import { AssetType } from "../asset/asset-type.ts";
+import type { Creator } from "../creator/creator.ts";
 import { fetchUrl, type Candidate } from "./shared.ts";
 
 export async function* tex1Feed(creator: Creator): AsyncGenerator<Candidate> {

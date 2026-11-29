@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { AssetType } from "../src/asset-types.ts";
+import { AssetType } from "../src/asset/asset-type.ts";
 import { cgBookcase } from "../src/scrapers/cgbookcase.ts";
 import { poliigon } from "../src/scrapers/poliigon.ts";
 import { cgMood } from "../src/scrapers/cgmood.ts";

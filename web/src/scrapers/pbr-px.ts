@@ -1,4 +1,4 @@
-import { AssetType } from "../asset-types.ts";
+import { AssetType } from "../asset/asset-type.ts";
 import { json, type Candidate, type IsIndexed } from "./shared.ts";
 
 const listUrl = "https://api.pbrpx.com/home/api_product/getPmsg?page_number=";

@@ -2,7 +2,7 @@ import { Client } from "basic-ftp";
 import { Readable } from "node:stream";
 import { createHash } from "node:crypto";
 import { db, migrate, runQuery } from "./db.ts";
-import { creators, creatorBySlug, type Creator } from "./creators.ts";
+import { creators, creatorBySlug, type Creator } from "./creator/creator.ts";
 import { normalizeTags } from "./tags.ts";
 import { adapters } from "./scrapers/index.ts";
 import { fetchUrl, type Candidate } from "./scrapers/shared.ts";
