@@ -32,6 +32,10 @@ class Database
 		if (!isset(self::$connection)) {
 			Log::write("Initializing DB Connection", LogLevel::DEBUG);
 
+			if (!extension_loaded("pdo_mysql")) {
+				throw new Exception("The PHP extension pdo_mysql is not loaded.");
+			}
+
 			$dsn = self::requireEnv("MYSQL_DSN");
 			$user = $_ENV["MYSQL_USER"] ?? getenv("MYSQL_USER");
 			$password = $_ENV["MYSQL_PASSWORD"] ?? getenv("MYSQL_PASSWORD");
