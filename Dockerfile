@@ -8,8 +8,6 @@ RUN apt-get update && apt-get install -y \
 	libzip-dev \
 	libmagickwand-dev \
 	libwebp-dev \
-	sqlite3 \
-	libsqlite3-dev \
 	unzip \
 	git \
 	curl \
@@ -20,7 +18,7 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
 	&& docker-php-ext-install -j$(nproc) \
 	gd \
 	zip \
-	mysqli \
+	pdo_mysql \
 	calendar
 
 # Install ImageMagick PHP extension

@@ -1,2 +1,2 @@
-ALTER TABLE "Asset" ADD COLUMN "popularityScore" REAL DEFAULT 0;
-CREATE INDEX "popularityScoreIndex" ON "Asset" ("popularityScore");
+ALTER TABLE Asset ADD COLUMN popularityScore DOUBLE DEFAULT 0;
+CREATE INDEX popularityScoreIndex ON Asset (popularityScore);

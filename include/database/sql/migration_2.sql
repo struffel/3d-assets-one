@@ -1,6 +1,6 @@
-CREATE TABLE "CreatorAvailability" (
-	"creatorId" INTEGER PRIMARY KEY AUTOINCREMENT,
-	"lastChecked" TEXT DEFAULT CURRENT_TIMESTAMP,
-	"lastAvailable" TEXT DEFAULT NULL,
-	"failedAttempts" INTEGER DEFAULT 0
-);
+CREATE TABLE CreatorAvailability (
+	creatorId INT NOT NULL PRIMARY KEY,
+	lastChecked DATETIME NULL DEFAULT CURRENT_TIMESTAMP,
+	lastAvailable DATETIME DEFAULT NULL,
+	failedAttempts INT DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

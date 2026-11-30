@@ -2,7 +2,7 @@
 
 namespace database;
 
-use SQLite3Result;
+use PDOStatement;
 
 class Query
 {
@@ -18,7 +18,7 @@ class Query
 		public array $params = []
 	) {}
 
-	public function execute(): SQLite3Result|bool
+	public function execute(): PDOStatement
 	{
 		return Database::runQuery($this->sql, $this->params);
 	}

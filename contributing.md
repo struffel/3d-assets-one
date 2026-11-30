@@ -6,7 +6,7 @@
 If available, Docker is the easiest way to run 3dassets.one locally for development purposes.
 
 1. Clone the repository and open a terminal in it.
-2. Review the provided `.env.template` file and create a `.env` file in the same directory.
+2. Review the provided `.env.template` file and create a `.env` file in the same directory. When using the bundled `db` container, set `MYSQL_DSN=mysql:host=db;dbname=3d1;charset=utf8mb4`, `MYSQL_USER=root` and `MYSQL_PASSWORD=password`.
 3. Fetch the needed PHP composer dependencies:
 ```bash
 docker run -it --rm -v $pwd/:/app composer composer install
@@ -28,7 +28,8 @@ In the `cli/` subdirectory you can find the available CLI tools and run them wit
 - 3Dassets.one uses
   - PHP 8.4
   - Apache with `public/` as document root
-  - SQLite and GDimage extensions for PHP
+  - MySQL 8 (or MariaDB) with the PDO MySQL (`pdo_mysql`) and GDimage extensions for PHP
+  - Set `MYSQL_DSN`, `MYSQL_USER` and `MYSQL_PASSWORD` in `.env`. The schema is created automatically on first connection, or manually with `php cli/migrate.php`.
   - GD needs `.webp` support for some creator thumbnails
 
 ## Adding a new creator

@@ -9,7 +9,6 @@ use log\Log;
 use GdImage;
 use log\LogLevel;
 use RuntimeException;
-use SQLite3Result;
 use thumbnail\ThumbnailFormat;
 
 class Thumbnail
@@ -34,8 +33,7 @@ class Thumbnail
 		// Get all existing asset IDs from the database
 		$existingIds = [];
 		$dbResult = Database::runQuery("SELECT id FROM Asset");
-		assert($dbResult instanceof SQLite3Result);
-		while ($row = $dbResult->fetchArray()) {
+		while ($row = $dbResult->fetch()) {
 			$existingIds[] = $row['id'];
 		}
 

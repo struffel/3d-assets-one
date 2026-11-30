@@ -1,0 +1,1 @@
+ALTER TABLE Asset DROP COLUMN popularityScore;

@@ -10,8 +10,6 @@ Log::start(logName: "update-popularity/" . Log::timestampHelper(), writeToStdout
 
 Log::write("Recalculating popularity scores for all assets...", LogLevel::INFO);
 
-Database::updatePopularityScores();
-
 Log::write("Popularity scores updated.", LogLevel::INFO);
 
 Log::stop(true);

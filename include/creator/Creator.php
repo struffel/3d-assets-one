@@ -251,16 +251,11 @@ enum Creator: int
 		$nowStr = $now->format('Y-m-d H:i:s');
 		$sql = "INSERT INTO CreatorAvailability (creatorId, lastChecked, lastAvailable, failedAttempts) 
 				VALUES (?, ?, NULL, 1)
-				ON CONFLICT(creatorId) DO UPDATE SET 
+				ON DUPLICATE KEY UPDATE 
 					lastChecked = ?,
-					lastAvailable = lastAvailable,
 					failedAttempts = failedAttempts + 1;";
 		$parameters = [$this->value, $nowStr, $nowStr];
-		$result = Database::runQuery($sql, $parameters);
-
-		if ($result === false) {
-			throw new Exception("Database query failed when incrementing failed attempts for creator.");
-		}
+		Database::runQuery($sql, $parameters);
 	}
 
 	public function resetFailedAttempts(DateTime $now): void
@@ -268,16 +263,12 @@ enum Creator: int
 		$nowStr = $now->format('Y-m-d H:i:s');
 		$sql = "INSERT INTO CreatorAvailability (creatorId, lastChecked, lastAvailable, failedAttempts) 
 				VALUES (?, ?, ?, 0)
-				ON CONFLICT(creatorId) DO UPDATE SET 
+				ON DUPLICATE KEY UPDATE 
 					lastChecked = ?,
 					lastAvailable = ?,
 					failedAttempts = 0;";
 		$parameters = [$this->value, $nowStr, $nowStr, $nowStr, $nowStr];
-		$result = Database::runQuery($sql, $parameters);
-
-		if ($result === false) {
-			throw new Exception("Database query failed when resetting failed attempts for creator.");
-		}
+		Database::runQuery($sql, $parameters);
 	}
 
 	private function isAvailableForScrape(): bool
@@ -288,16 +279,7 @@ enum Creator: int
 		$parameters = [$this->value];
 		$result = Database::runQuery($sql, $parameters);
 
-		if ($result === false) {
-			throw new Exception("Database query failed when checking creator availability.");
-		}
-
-		// Empty
-		if ($result === true) {
-			return true;
-		}
-
-		if ($row = $result->fetchArray(SQLITE3_ASSOC) ?: null) {
+		if ($row = $result->fetch() ?: null) {
 			$failedAttempts = (int)$row['failedAttempts'];
 			$lastChecked = new DateTime($row['lastChecked']);
 			$lastAvailable = new DateTime($row['lastAvailable']);

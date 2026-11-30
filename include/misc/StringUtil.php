@@ -2,6 +2,7 @@
 
 namespace misc;
 
+use Exception;
 use InvalidArgumentException;
 
 class StringUtil
@@ -111,5 +112,17 @@ class StringUtil
 		}
 
 		return $output;
+	}
+
+	/**
+	 * Returns a required environment variable or throws if it is not configured.
+	 */
+	public static function requireEnv(string $key): string
+	{
+		$value = $_ENV[$key] ?? getenv($key);
+		if (!is_string($value) || $value === "") {
+			throw new Exception("Missing required environment variable " . $key);
+		}
+		return $value;
 	}
 }

@@ -15,11 +15,6 @@ $availabilityData = [];
 $sql = "SELECT creatorId,lastChecked,lastAvailable,failedAttempts FROM CreatorAvailability ORDER BY failedAttempts DESC;";
 $result = Database::runQuery($sql);
 
-if (is_bool($result)) {
-	echo "<p>Error retrieving availability data.</p>";
-	exit;
-}
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -41,7 +36,7 @@ if (is_bool($result)) {
 			<th>Last Available</th>
 			<th>Failed Attempts</th>
 		</tr>
-		<?php while ($row = $result->fetchArray(SQLITE3_ASSOC)) :
+		<?php while ($row = $result->fetch()) :
 			$creator = Creator::tryFrom(intval($row['creatorId']));
 			if ($creator === null) {
 				continue;

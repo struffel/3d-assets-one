@@ -120,10 +120,7 @@ class StoredAsset extends Asset
 
 			// Add the missing id to the asset object
 			$result = Database::runQuery("SELECT id FROM Asset WHERE url = ?;", [$this->url]);
-			if (is_bool($result)) {
-				throw new Exception("Failed to retrieve ID of newly inserted asset with URL " . $this->url);
-			}
-			$this->id = $result->fetchArray()['id'] ?? throw new Exception("Failed to retrieve ID of newly inserted asset with URL " . $this->url);
+			$this->id = $result->fetch()['id'] ?? throw new Exception("Failed to retrieve ID of newly inserted asset with URL " . $this->url);
 
 			// Tags
 			foreach ($this->tags as $tag) {
