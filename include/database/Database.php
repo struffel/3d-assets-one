@@ -7,6 +7,7 @@ use DateTime;
 use Exception;
 use log\Log;
 use log\LogLevel;
+use misc\StringUtil;
 use PDO;
 use PDOStatement;
 
@@ -14,18 +15,6 @@ class Database
 {
 
 	private static PDO $connection;
-
-	/**
-	 * Returns a required environment variable or throws if it is not configured.
-	 */
-	private static function requireEnv(string $key): string
-	{
-		$value = $_ENV[$key] ?? getenv($key);
-		if (!is_string($value) || $value === "") {
-			throw new Exception("Missing required environment variable " . $key);
-		}
-		return $value;
-	}
 
 	private static function initializeConnection(): void
 	{
@@ -36,9 +25,9 @@ class Database
 				throw new Exception("The PHP extension pdo_mysql is not loaded.");
 			}
 
-			$dsn = self::requireEnv("MYSQL_DSN");
-			$user = $_ENV["MYSQL_USER"] ?? getenv("MYSQL_USER");
-			$password = $_ENV["MYSQL_PASSWORD"] ?? getenv("MYSQL_PASSWORD");
+			$dsn = StringUtil::requireEnv("MYSQL_DSN");
+			$user = StringUtil::requireEnv("MYSQL_USER");
+			$password = StringUtil::requireEnv("MYSQL_PASSWORD");
 
 			self::$connection = new PDO(
 				$dsn,
@@ -57,22 +46,15 @@ class Database
 			self::$connection->exec("SET SESSION group_concat_max_len = 65535");
 			Log::write("Initialized MySQL DB connection", LogLevel::DEBUG);
 
-			self::$connection->exec(
-				"CREATE TABLE IF NOT EXISTS SchemaMigration (
-					version INT NOT NULL PRIMARY KEY,
-					appliedAt DATETIME DEFAULT CURRENT_TIMESTAMP
-				)"
-			);
-
 			if (self::getSchemaVersion() == 0) {
-				Log::write("Database schema version is 0, running initial migration.", LogLevel::WARNING);
+				Log::write("Database is uninitialized, running initial migration.", LogLevel::WARNING);
 				self::migrate();
 			}
 		}
 	}
 
 	/**
-	 * Reads the content of `./sql` and runs all migration_<n>.sql files whose number is greater than the current schema version of the database in order and records each applied version.
+	 * Reads the content of `./sql` and runs all migration_<n>.sql files whose number is greater than the current schema version of the database in order and stores the new version in `_CONFIG` after each step.
 	 * MySQL commits implicitly after DDL statements, so migrations are not wrapped in a transaction.
 	 * Each migration file is split into individual statements at semicolons that end a line.
 	 * @return void 
@@ -102,7 +84,7 @@ class Database
 					}
 				}
 
-				self::runQuery("INSERT INTO SchemaMigration (version) VALUES (?)", [$potentialNextVersion]);
+				self::runQuery("UPDATE _CONFIG SET value = ? WHERE name = 'schema'", [$potentialNextVersion]);
 				$ranMigrationStep = true;
 			} else {
 				Log::write("No migration step found for version " . $potentialNextVersion . ", stopping migrations.", LogLevel::INFO);
@@ -110,9 +92,20 @@ class Database
 		} while ($ranMigrationStep);
 	}
 
+	/**
+	 * Reads the schema version from the `schema` entry in the `_CONFIG` table.
+	 * Returns 0 if the table does not exist yet (i.e. migration 1 has not run).
+	 */
 	private static function getSchemaVersion(): int
 	{
-		$statement = self::$connection->query("SELECT COALESCE(MAX(version), 0) FROM SchemaMigration");
+		$tableExists = self::$connection->query(
+			"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '_CONFIG'"
+		);
+		if (!$tableExists || intval($tableExists->fetchColumn()) === 0) {
+			return 0;
+		}
+
+		$statement = self::$connection->query("SELECT value FROM _CONFIG WHERE name = 'schema'");
 		return intval($statement ? $statement->fetchColumn() : 0);
 	}
 

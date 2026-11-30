@@ -30,3 +30,11 @@ CREATE TABLE Tag (
 	INDEX tagIndex (tag),
 	FOREIGN KEY (id) REFERENCES Asset (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- Versioning
+CREATE TABLE _CONFIG (name VARCHAR(64) PRIMARY KEY, value TEXT);
+
+INSERT INTO
+	_CONFIG (name, value)
+VALUES
+	('schema', '1');
