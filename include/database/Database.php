@@ -190,23 +190,4 @@ class Database
 		$sql = "UPDATE Asset SET clicks = clicks + 1 WHERE id = ?;";
 		Database::runQuery($sql, [$assetId]);
 	}
-
-	/**
-	 * Recalculate and store the popularity score for all assets.
-	 */
-	public static function updatePopularityScores(): void
-	{
-		$sql = "UPDATE Asset
-			LEFT JOIN (
-				SELECT creatorId, COUNT(*) + 1 AS recentAssets
-				FROM Asset
-				WHERE date >= NOW() - INTERVAL 14 DAY
-				GROUP BY creatorId
-			) AS RecentAssets ON RecentAssets.creatorId = Asset.creatorId
-			SET Asset.popularityScore = (
-				(COALESCE(Asset.clicks / NULLIF(ABS(TIMESTAMPDIFF(SECOND, Asset.date, NOW())) / 86400, 0), 0) + 1)
-				/ COALESCE(RecentAssets.recentAssets, 1)
-			);";
-		Database::runQuery($sql);
-	}
 }

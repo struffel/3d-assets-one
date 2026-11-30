@@ -151,7 +151,17 @@ class StoredAssetQuery
 		if ($countByCreator) {
 			$sqlCommand = " SELECT creatorId, COUNT(*) AS count FROM Asset ";
 		} else {
-			$sqlCommand = " SELECT id,url,title,state,date,clicks,lastSuccessfulValidation,typeId,creatorId,tags FROM Asset ";
+			$sqlCommand = " SELECT id,url,title,state,date,clicks,lastSuccessfulValidation,typeId,creatorId,tags, ( 
+					clicks / POW(
+						ABS(
+							TIMESTAMPDIFF( 
+								HOUR,Asset.date,
+								NOW() 
+							) 
+						),
+						1.30
+					) * 100 + 1 
+				) AS popularityScore FROM Asset ";
 		}
 		$sqlValues = [];
 
