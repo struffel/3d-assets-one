@@ -37,11 +37,8 @@ class StoredAssetQuery
 
 	public static function assetCountTotal(): int
 	{
-		$result = Database::runQuery("SELECT COUNT(*) AS count FROM Asset", []);
-		if (is_bool($result)) {
-			return 0;
-		}
-		return $result->fetchArray()['count'] ?? 0;
+		$result = Database::runQuery("SELECT COUNT(*) AS count FROM Asset");
+		return intval($result->fetch()['count'] ?? 0);
 	}
 
 	/** @return array<int, int> */
@@ -50,14 +47,11 @@ class StoredAssetQuery
 		$assetCountByCreator = [];
 		$sql = "SELECT creatorId, COUNT(*) AS count FROM Asset";
 		if ($lastNDays !== null) {
-			$sql .= " WHERE date >= datetime('now', '-$lastNDays days')";
+			$sql .= " WHERE date >= NOW() - INTERVAL $lastNDays DAY";
 		}
 		$sql .= " GROUP BY creatorId";
 		$result = Database::runQuery($sql);
-		if (is_bool($result)) {
-			return $assetCountByCreator;
-		}
-		while ($row = $result->fetchArray()) {
+		while ($row = $result->fetch()) {
 			$assetCountByCreator[$row['creatorId']] = $row['count'];
 		}
 		return $assetCountByCreator;
@@ -162,7 +156,7 @@ class StoredAssetQuery
 		$sqlValues = [];
 
 		// Joins
-		$sqlCommand .= " LEFT JOIN (SELECT id, GROUP_CONCAT(tag , ',') AS tags FROM Tag GROUP BY id ) AllTags USING (id) ";
+		$sqlCommand .= " LEFT JOIN (SELECT id, GROUP_CONCAT(tag SEPARATOR ',') AS tags FROM Tag GROUP BY id ) AllTags USING (id) ";
 		$sqlCommand .= " WHERE TRUE ";
 
 
@@ -212,7 +206,7 @@ class StoredAssetQuery
 				// Options for public display
 				AssetSorting::LATEST => " ORDER BY date DESC, id DESC ",
 				AssetSorting::OLDEST => " ORDER BY date ASC, id ASC ",
-				AssetSorting::RANDOM => " ORDER BY RANDOM() ",
+				AssetSorting::RANDOM => " ORDER BY RAND() ",
 				AssetSorting::POPULAR => " ORDER BY popularityScore DESC, date DESC, id DESC ",
 
 				// Options for internal editor (potentially less optimized)
@@ -220,8 +214,8 @@ class StoredAssetQuery
 				AssetSorting::MOST_CLICKED => " ORDER BY clicks DESC ",
 				AssetSorting::LEAST_TAGGED => " ORDER BY (SELECT COUNT(*) FROM Tag WHERE Tag.id = Asset.id) ASC ",
 				AssetSorting::MOST_TAGGED => " ORDER BY (SELECT COUNT(*) FROM Tag WHERE Tag.id = Asset.id) DESC ",
-				AssetSorting::LATEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation DESC, RANDOM() ",
-				AssetSorting::OLDEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation ASC, RANDOM() "
+				AssetSorting::LATEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation DESC, RAND() ",
+								AssetSorting::OLDEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation ASC, RAND() "
 			};
 		}
 
@@ -251,10 +245,8 @@ class StoredAssetQuery
 	{
 		$databaseResult = $this->buildQuery(true)->execute();
 		$databaseOutput = [];
-		if (!is_bool($databaseResult)) {
-			while ($row = $databaseResult->fetchArray(SQLITE3_ASSOC)) {
-				$databaseOutput[$row['creatorId']] = $row['count'];
-			}
+		while ($row = $databaseResult->fetch()) {
+			$databaseOutput[$row['creatorId']] = $row['count'];
 		}
 		return $databaseOutput;
 	}
@@ -263,13 +255,7 @@ class StoredAssetQuery
 	{
 
 		// Fetch data from DB
-		$databaseResult = $this->buildQuery(false)->execute();
-		$databaseOutput = [];
-		if (!is_bool($databaseResult)) {
-			while ($row = $databaseResult->fetchArray(SQLITE3_ASSOC)) {
-				$databaseOutput[] = $row;
-			}
-		}
+		$databaseOutput = $this->buildQuery(false)->execute()->fetchAll();
 
 		// Prepare the final asset collection
 		$output = new StoredAssetCollection();

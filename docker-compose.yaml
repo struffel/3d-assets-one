@@ -11,3 +11,20 @@ services:
     environment:
       APACHE_DOCUMENT_ROOT: /var/www/vhosts/h577143.web300.dogado.net/sites/3d1/public
     restart: unless-stopped
+    depends_on:
+      - db
+
+  db:
+    image: mysql:8.4
+    container_name: 3d1-db
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: 3d1
+    ports:
+      - "3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    restart: unless-stopped
+
+volumes:
+  db-data:

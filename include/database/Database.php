@@ -2,55 +2,84 @@
 
 namespace database;
 
-use asset\Asset;
 use BackedEnum;
 use DateTime;
 use Exception;
-use indexing\event\IndexingEvent;
 use log\Log;
 use log\LogLevel;
-use SQLite3;
-use SQLite3Result;
+use PDO;
+use PDOStatement;
 
 class Database
 {
 
-	private static SQLite3 $connection;
+	private static PDO $connection;
 
-	private static function getDbPath(): string
+	/**
+	 * Returns a required environment variable or throws if it is not configured.
+	 */
+	private static function requireEnv(string $key): string
 	{
-		return __DIR__ . "/../../data/3d1.sqlite";
+		$value = $_ENV[$key] ?? getenv($key);
+		if (!is_string($value) || $value === "") {
+			throw new Exception("Missing required environment variable " . $key);
+		}
+		return $value;
 	}
 
-	private static function initializeConnection(bool $createIfNotExists = false): void
+	private static function initializeConnection(): void
 	{
-		// Create connection
 		if (!isset(self::$connection)) {
 			Log::write("Initializing DB Connection", LogLevel::DEBUG);
-			$dbPath = self::getDbPath();
-			self::$connection = new SQLite3($dbPath, SQLITE3_OPEN_READWRITE | SQLITE3_OPEN_CREATE);
-			self::$connection->enableExceptions(true);
-			self::$connection->busyTimeout(5000);
-			Log::write("Initialized SQLite DB connection", ["database" => $dbPath], LogLevel::DEBUG);
 
-			if (self::getUserVersion() == 0) {
-				Log::write("Database user version is 0, running initial migration.", LogLevel::WARNING);
+			$dsn = self::requireEnv("MYSQL_DSN");
+			$user = $_ENV["MYSQL_USER"] ?? getenv("MYSQL_USER");
+			$password = $_ENV["MYSQL_PASSWORD"] ?? getenv("MYSQL_PASSWORD");
+
+			self::$connection = new PDO(
+				$dsn,
+				is_string($user) ? $user : null,
+				is_string($password) ? $password : null,
+				[
+					PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+					PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+					PDO::ATTR_EMULATE_PREPARES => false,
+				]
+			);
+
+			// Keep the database session time zone in sync with PHP so that DateTime values written
+			// by PHP and time functions evaluated by MySQL (e.g. NOW()) agree with each other.
+			self::$connection->exec("SET SESSION time_zone = " . self::$connection->quote(date('P')));
+			self::$connection->exec("SET SESSION group_concat_max_len = 65535");
+			Log::write("Initialized MySQL DB connection", LogLevel::DEBUG);
+
+			self::$connection->exec(
+				"CREATE TABLE IF NOT EXISTS SchemaMigration (
+					version INT NOT NULL PRIMARY KEY,
+					appliedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+				)"
+			);
+
+			if (self::getSchemaVersion() == 0) {
+				Log::write("Database schema version is 0, running initial migration.", LogLevel::WARNING);
 				self::migrate();
 			}
 		}
 	}
 
 	/**
-	 * Reads the content of `./sql` and runs all .sql files whose name is greater than the current user version of the database in order and updates the user version.
+	 * Reads the content of `./sql` and runs all migration_<n>.sql files whose number is greater than the current schema version of the database in order and records each applied version.
+	 * MySQL commits implicitly after DDL statements, so migrations are not wrapped in a transaction.
+	 * Each migration file is split into individual statements at semicolons that end a line.
 	 * @return void 
 	 */
 	public static function migrate(): void
 	{
+		self::initializeConnection();
 
-		self::startTransaction();
 		do {
 			$ranMigrationStep = false;
-			$currentVersion = self::getUserVersion();
+			$currentVersion = self::getSchemaVersion();
 
 			$potentialNextVersion = $currentVersion + 1;
 			$potentialNextPath = __DIR__ . "/sql/migration_" . $potentialNextVersion . ".sql";
@@ -61,28 +90,26 @@ class Database
 				if ($sql === false) {
 					throw new Exception("Failed to read migration file at " . $potentialNextPath);
 				}
-				self::$connection->exec($sql);
-				self::runQuery("PRAGMA user_version = " . $potentialNextVersion . ";");
+
+				$statements = preg_split('/;[ \t]*(?:\r?\n|$)/', $sql) ?: [];
+				foreach ($statements as $statement) {
+					if (trim($statement) !== "") {
+						self::$connection->exec($statement);
+					}
+				}
+
+				self::runQuery("INSERT INTO SchemaMigration (version) VALUES (?)", [$potentialNextVersion]);
 				$ranMigrationStep = true;
 			} else {
 				Log::write("No migration step found for version " . $potentialNextVersion . ", stopping migrations.", LogLevel::INFO);
 			}
 		} while ($ranMigrationStep);
-		self::commitTransaction();
-
-		// Ensure that the database file is writable by everyone.
-		// This is necessary because the web server user needs write access, but the migration might be run by a different user from the CLI.
-		chmod(self::getDbPath(), 0666);
-		Log::write("Set database file permissions to 0666.", LogLevel::DEBUG);
 	}
 
-	private static function getUserVersion(): int
+	private static function getSchemaVersion(): int
 	{
-
-		self::initializeConnection();
-
-		$result = self::$connection->querySingle("PRAGMA user_version;");
-		return intval($result);
+		$statement = self::$connection->query("SELECT COALESCE(MAX(version), 0) FROM SchemaMigration");
+		return intval($statement ? $statement->fetchColumn() : 0);
 	}
 
 	/**
@@ -103,77 +130,61 @@ class Database
 	{
 		self::initializeConnection();
 		Log::write("Start transaction...", LogLevel::DEBUG);
-		self::$connection->exec("BEGIN TRANSACTION;");
+		self::$connection->beginTransaction();
 	}
 
 	public static function commitTransaction(): void
 	{
 		self::initializeConnection();
 		Log::write("Commit transaction...", LogLevel::DEBUG);
-		self::$connection->exec("COMMIT;");
+		self::$connection->commit();
 	}
 
 	/**
+	 * Prepares and executes a statement with positional parameters.
+	 * Database errors are thrown as PDOException.
 	 * @param string $sql 
 	 * @param array<int, mixed> $parameters 
-	 * @return SQLite3Result|bool 
+	 * @return PDOStatement 
 	 */
-	public static function runQuery(string $sql, array $parameters = []): SQLite3Result|bool
+	public static function runQuery(string $sql, array $parameters = []): PDOStatement
 	{
-		//$sqlToLog = explode(";", $sql)[0]; // Log only the first statement for readability
 		Log::write("Received SQL query to run: ", ["sql" => $sql, "parameters" => $parameters], LogLevel::DEBUG);
 		self::initializeConnection();
 
+		$stmt = self::$connection->prepare($sql);
 
-		if (sizeof($parameters) > 0) {
+		foreach (array_values($parameters) as $index => $value) {
 
-			// Turn any enums into their native representation and DateTime with a string
-			for ($i = 0; $i < sizeof($parameters); $i++) {
-
-				if ($parameters[$i] instanceof BackedEnum) {
-					$parameters[$i] = $parameters[$i]->value;
-				}
-
-				if ($parameters[$i] instanceof DateTime) {
-					$parameters[$i] = $parameters[$i]->format('Y-m-d H:i:s');
-				}
+			// Turn any enums into their native representation and DateTime into a string
+			if ($value instanceof BackedEnum) {
+				$value = $value->value;
 			}
 
-			$stmt = self::$connection->prepare($sql);
-
-			if ($stmt === false) {
-				throw new Exception("Failed to prepare SQL statement: " . $sql);
+			if ($value instanceof DateTime) {
+				$value = $value->format('Y-m-d H:i:s');
 			}
 
-			// Bind parameters (SQLite3 uses 1-based index for positional parameters)
-			foreach ($parameters as $index => $value) {
-				$type = self::getSqlite3Type($value);
-				$stmt->bindValue($index + 1, $value, $type);
-			}
-
-			$result = $stmt->execute();
-		} else {
-			$result = self::$connection->query($sql);
+			// PDO uses 1-based indexes for positional parameters
+			$stmt->bindValue($index + 1, $value, self::getPdoType($value));
 		}
 
-		return $result;
+		$stmt->execute();
+
+		return $stmt;
 	}
 
 	/**
-	 * Determine the SQLite3 type constant for a given value
+	 * Determine the PDO type constant for a given value
 	 */
-	private static function getSqlite3Type(mixed $value): int
+	private static function getPdoType(mixed $value): int
 	{
 		if ($value === null) {
-			return SQLITE3_NULL;
-		} elseif (is_int($value)) {
-			return SQLITE3_INTEGER;
-		} elseif (is_float($value)) {
-			return SQLITE3_FLOAT;
-		} elseif (is_bool($value)) {
-			return SQLITE3_INTEGER;
+			return PDO::PARAM_NULL;
+		} elseif (is_int($value) || is_bool($value)) {
+			return PDO::PARAM_INT;
 		} else {
-			return SQLITE3_TEXT;
+			return PDO::PARAM_STR;
 		}
 	}
 
@@ -188,7 +199,17 @@ class Database
 	 */
 	public static function updatePopularityScores(): void
 	{
-		$sql = "UPDATE Asset SET popularityScore = ((clicks/ABS(JULIANDAY('now') - JULIANDAY(date))+1) / (SELECT (COUNT(*)+1) FROM Asset WHERE creatorId = Asset.creatorId AND date >= datetime('now', '-14 days') GROUP BY creatorId));";
+		$sql = "UPDATE Asset
+			LEFT JOIN (
+				SELECT creatorId, COUNT(*) + 1 AS recentAssets
+				FROM Asset
+				WHERE date >= NOW() - INTERVAL 14 DAY
+				GROUP BY creatorId
+			) AS RecentAssets ON RecentAssets.creatorId = Asset.creatorId
+			SET Asset.popularityScore = (
+				(COALESCE(Asset.clicks / NULLIF(ABS(TIMESTAMPDIFF(SECOND, Asset.date, NOW())) / 86400, 0), 0) + 1)
+				/ COALESCE(RecentAssets.recentAssets, 1)
+			);";
 		Database::runQuery($sql);
 	}
 }
