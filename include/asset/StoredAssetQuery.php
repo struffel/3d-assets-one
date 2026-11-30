@@ -13,6 +13,8 @@ use log\LogLevel;
 class StoredAssetQuery
 {
 
+	const EXPONENT = 1.40;
+
 	/**
 	 * @param list<int> $filterAssetId
 	 * @param list<string> $filterTag
@@ -151,6 +153,7 @@ class StoredAssetQuery
 		if ($countByCreator) {
 			$sqlCommand = " SELECT creatorId, COUNT(*) AS count FROM Asset ";
 		} else {
+			$exponent = self::EXPONENT;
 			$sqlCommand = " SELECT id,url,title,state,date,clicks,lastSuccessfulValidation,typeId,creatorId, ( 
 					clicks / POW(
 						ABS(
@@ -159,7 +162,7 @@ class StoredAssetQuery
 								NOW() 
 							) 
 						),
-						1.30
+						$exponent
 					) * 100 + 1 
 				) AS popularityScore FROM Asset ";
 		}
