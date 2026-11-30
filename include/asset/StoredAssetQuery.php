@@ -151,7 +151,7 @@ class StoredAssetQuery
 		if ($countByCreator) {
 			$sqlCommand = " SELECT creatorId, COUNT(*) AS count FROM Asset ";
 		} else {
-			$sqlCommand = " SELECT id,url,title,state,date,clicks,lastSuccessfulValidation,typeId,creatorId,tags, ( 
+			$sqlCommand = " SELECT id,url,title,state,date,clicks,lastSuccessfulValidation,typeId,creatorId, ( 
 					clicks / POW(
 						ABS(
 							TIMESTAMPDIFF( 
@@ -165,8 +165,6 @@ class StoredAssetQuery
 		}
 		$sqlValues = [];
 
-		// Joins
-		$sqlCommand .= " LEFT JOIN (SELECT id, GROUP_CONCAT(tag SEPARATOR ',') AS tags FROM Tag GROUP BY id ) AllTags USING (id) ";
 		$sqlCommand .= " WHERE TRUE ";
 
 
@@ -200,9 +198,14 @@ class StoredAssetQuery
 		});
 
 
-		$ph = Database::generatePlaceholder($actualCreatorFilter);
-		$sqlCommand .= " AND creatorId IN ($ph) ";
-		$sqlValues = array_merge($sqlValues, $actualCreatorFilter);
+		// Skip the clause if it would not exclude anything, so the optimizer can use ordered index scans
+		if (count($actualCreatorFilter) === 0) {
+			$sqlCommand .= " AND FALSE ";
+		} elseif (count($actualCreatorFilter) < count(Creator::cases())) {
+			$ph = Database::generatePlaceholder($actualCreatorFilter);
+			$sqlCommand .= " AND creatorId IN ($ph) ";
+			$sqlValues = array_merge($sqlValues, array_values($actualCreatorFilter));
+		}
 
 		if ($this->filterStatus !== NULL) {
 			$sqlCommand .= " AND state=? ";
@@ -261,11 +264,30 @@ class StoredAssetQuery
 		return $databaseOutput;
 	}
 
+	/**
+	 * Loads the tags only for the given asset ids, so the Tag table is not aggregated as a whole.
+	 * @param list<int> $assetIds
+	 * @return array<int, string[]>
+	 */
+	private static function fetchTagsByAssetId(array $assetIds): array
+	{
+		$tagsByAssetId = [];
+		foreach (array_chunk($assetIds, 1000) as $chunk) {
+			$ph = Database::generatePlaceholder($chunk);
+			$result = Database::runQuery("SELECT id, tag FROM Tag WHERE id IN ($ph)", $chunk);
+			while ($row = $result->fetch()) {
+				$tagsByAssetId[$row['id']][] = $row['tag'];
+			}
+		}
+		return $tagsByAssetId;
+	}
+
 	public function execute(): StoredAssetCollection
 	{
 
 		// Fetch data from DB
 		$databaseOutput = $this->buildQuery(false)->execute()->fetchAll();
+		$tagsByAssetId = self::fetchTagsByAssetId(array_map('intval', array_column($databaseOutput, 'id')));
 
 		// Prepare the final asset collection
 		$output = new StoredAssetCollection();
@@ -279,7 +301,7 @@ class StoredAssetQuery
 		// Assemble the asset objects
 		foreach ($databaseOutput as $row) {
 
-			$tags = array_filter(explode(',', $row['tags'] ?? ""));
+			$tags = $tagsByAssetId[$row['id']] ?? [];
 
 			$output[] = new StoredAsset(
 				status: StoredAssetStatus::from($row['state']),
