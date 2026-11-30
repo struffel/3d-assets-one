@@ -31,8 +31,8 @@ class Database
 
 			self::$connection = new PDO(
 				$dsn,
-				is_string($user) ? $user : null,
-				is_string($password) ? $password : null,
+				$user,
+				$password,
 				[
 					PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 					PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
