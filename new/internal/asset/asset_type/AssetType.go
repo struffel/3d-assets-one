@@ -18,6 +18,29 @@ var assetTypeSlugs = map[AssetType]string{
 	AssetTypeHdri:        "hdri",
 }
 
+var assetTypeDbKeys = map[AssetType]int{
+	AssetTypeOther:       0,
+	AssetTypePbrMaterial: 1,
+	AssetType3DModel:     2,
+	AssetTypeHdri:        3,
+}
+
+func FromDbKey(id int) (AssetType, error) {
+	for assetType, knownId := range assetTypeDbKeys {
+		if id == knownId {
+			return assetType, nil
+		}
+	}
+	return AssetTypeOther, fmt.Errorf("unknown asset type id: %d", id)
+}
+
+func (a AssetType) ToDbKey() (int, error) {
+	if id, ok := assetTypeDbKeys[a]; ok {
+		return id, nil
+	}
+	return -1, fmt.Errorf("unknown asset type: %d", a)
+}
+
 func FromSlug(slug string) (AssetType, error) {
 	for assetType, knownSlug := range assetTypeSlugs {
 		if slug == knownSlug {
