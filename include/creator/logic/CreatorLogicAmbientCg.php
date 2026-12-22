@@ -54,7 +54,7 @@ class CreatorLogicAmbientCg extends CreatorLogic
 		// Prepare asset collection
 		$newAssets = new ScrapedAssetCollection();
 
-		while ($targetUrl != "" && sizeof($newAssets) < $this->maxAssetsPerRun) {
+		while ($targetUrl != "") {
 			$result = new WebItemReference($targetUrl)->fetch()->parseAsJson();
 
 			if ($result === null || !isset($result['foundAssets'])) {
@@ -64,7 +64,7 @@ class CreatorLogicAmbientCg extends CreatorLogic
 			// Iterate through result
 			foreach ($result['foundAssets'] as $acgAsset) {
 
-				if (!$existingAssets->containsUrl(strtolower($acgAsset['shortLink'])) && sizeof($newAssets) < $this->maxAssetsPerRun) {
+				if (!$existingAssets->containsUrl(strtolower($acgAsset['shortLink']))) {
 
 					$tmpAsset = new ScrapedAsset(
 						url: $acgAsset['shortLink'],
@@ -80,6 +80,9 @@ class CreatorLogicAmbientCg extends CreatorLogic
 					);
 
 					$newAssets[] = $tmpAsset;
+					if (sizeof($newAssets) >= $this->maxAssetsPerRun) {
+						return $newAssets;
+					}
 				}
 			}
 
