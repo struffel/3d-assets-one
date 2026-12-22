@@ -6,16 +6,17 @@
 If available, Docker is the easiest way to run 3dassets.one locally for development purposes.
 
 1. Clone the repository and open a terminal in it.
-2. Review the provided `.env.template` file and create a `.env` file in the same directory. When using the bundled `db` container, set `MYSQL_DSN=mysql:host=db;dbname=3d1;charset=utf8mb4`, `MYSQL_USER=root` and `MYSQL_PASSWORD=password`.
+2. Review the provided `.env.template` file and create a `.env` file in the same directory. When using the bundled `db` container, set `MYSQL_DSN=mysql:host=db;dbname=3d1;charset=utf8mb4`, `MYSQL_USER=root` and `MYSQL_PASSWORD=root`.
 3. Fetch the needed PHP composer dependencies:
 ```bash
 docker run -it --rm -v $pwd/:/app composer composer install
 ```
+1. Create an empty `dev.sql` file in the repository root, or fill it with SQL to initialize the database. The file is run when MySQL initializes a fresh database.
 1. Build and start the Docker containers:
 ```bash
 docker compose up --force-recreate --build -d
 ```
-1. Go to `http://localhost:5000` to access the site.
+1. Go to `http://localhost:7000` to access the site.
 2. To use the CLI tools, open a terminal in the running web container:
 ```bash
 docker exec -it 3d1-web /bin/bash
@@ -23,6 +24,8 @@ docker exec -it 3d1-web /bin/bash
 
 and navigate to the location where the source code is mounted.
 In the `cli/` subdirectory you can find the available CLI tools and run them with `php <tool.php>`.
+
+The bundled database uses temporary storage: all database data is lost when its container stops or restarts. The application creates its schema automatically on first connection if it has not already been initialized by `dev.sql`.
 
 ### Manual Setup
 - 3Dassets.one uses

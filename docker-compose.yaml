@@ -23,7 +23,12 @@ services:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: 3d1
     volumes:
-      - ./dev.sql:/docker-entrypoint-initdb.d/dev.sql:ro
+      - type: bind
+        source: ./dev.sql
+        target: /docker-entrypoint-initdb.d/dev.sql
+        read_only: true
+        bind:
+          create_host_path: false
     restart: unless-stopped
     ports:
       - "3306:3306"

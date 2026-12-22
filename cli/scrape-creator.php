@@ -14,7 +14,7 @@ use misc\StringUtil;
 require_once __DIR__ . '/../include/init.php';
 
 // Show CLI syntax
-if ($argc > 2 || in_array($argv[1] ?? '', ['-h', '--help', 'help', "h"])) {
+if (($argc ?? 0) > 2 || in_array($argv[1] ?? '', ['-h', '--help', 'help', "h"])) {
 	echo "Usage: php scrape-creator.php [creator-slug|creator-id] [force]
 Not setting a creator will pick a random one from the regular scraping targets.
 The force argument disables graceful backoff on errors.\n";
