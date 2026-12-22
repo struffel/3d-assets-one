@@ -9,9 +9,6 @@ use asset\ScrapedAssetStatus;
 use asset\StoredAssetCollection;
 use creator\Creator;
 use creator\CreatorLogic;
-use DOMElement;
-use DOMXPath;
-use fetch\FetchedWebItem;
 use fetch\WebItemReference;
 use log\Log;
 use log\LogLevel;
@@ -24,57 +21,61 @@ class CreatorLogicOpenHdri extends CreatorLogic
 	protected int $maxAssetsPerRun = 15;
 
 	private const BASE_URL = 'https://openhdri.org';
+	private const API_URL = self::BASE_URL . '/api/private/hdri';
 
 	public function scrapeAssets(StoredAssetCollection $existingAssets): ScrapedAssetCollection
 	{
 		$assets = new ScrapedAssetCollection();
+		$response = new WebItemReference(self::API_URL)->fetch();
 
-		// Fetch the main page and parse it as a DOM document.
-		$document = new WebItemReference(self::BASE_URL)->fetch()->parseAsDomDocument();
-		if ($document === null) {
-			throw new RuntimeException('Could not generate document from OpenHDRI asset listing');
-		}
-
-		$xpath = new DOMXPath($document);
-
-		// Extract the individual asset cards
-		$cards = $xpath->query('//a[starts-with(@href, "/h/")][img][span]');
-		if ($cards === false || $cards->length === 0) {
-			throw new RuntimeException('Could not find asset cards in OpenHDRI asset listing');
+		// Decode objects as objects so an error object cannot be mistaken for an empty list.
+		$items = json_decode($response->content ?? '');
+		if (!is_array($items)) {
+			throw new RuntimeException('Could not fetch or parse OpenHDRI API asset listing');
 		}
 
 		$seenUrls = [];
-		foreach ($cards as $card) {
-
-			if (!$card instanceof DOMElement) {
+		foreach ($items as $index => $item) {
+			if (count($assets) >= $this->maxAssetsPerRun) {
+				break;
+			}
+			$issue = match (true) {
+				!is_object($item) => 'entry is not an object',
+				!isset($item->url) => 'url is missing or null',
+				!is_string($item->url) => 'url is not a string',
+				!preg_match('~^[a-zA-Z0-9-]+$~', $item->url) => 'url must contain only letters, digits, or hyphens',
+				!isset($item->title) => 'title is missing or null',
+				!is_string($item->title) => 'title is not a string',
+				trim($item->title) === '' => 'title is empty',
+				!isset($item->thumb) => 'thumb is missing or null',
+				!is_string($item->thumb) => 'thumb is not a string',
+				trim($item->thumb) === '' => 'thumb is empty',
+				default => null,
+			};
+			if ($issue !== null) {
+				Log::write("Skipping OpenHDRI API entry at index $index: $issue", level: LogLevel::WARNING);
 				continue;
 			}
 
-			$path = $card->getAttribute('href');
-			// Only accept asset paths (e.g., /h/asset-name)
-			if (!preg_match('~^/h/[a-zA-Z0-9-]+$~', $path)) {
-				continue;
-			}
-
-			// Construct full URL and check if it is already indexed
-			$url = self::BASE_URL . $path;
+			$url = self::BASE_URL . '/h/' . $item->url;
 			if (isset($seenUrls[$url]) || $existingAssets->containsUrl($url)) {
 				continue;
 			}
 			$seenUrls[$url] = true;
-			if (count($assets) >= $this->maxAssetsPerRun) {
-				break;
+
+			$tags = [];
+			foreach (is_array($item->tags ?? null) ? $item->tags : [] as $tag) {
+				if (is_string($tag) && trim($tag) !== '') {
+					$tags[] = trim($tag);
+				}
+			}
+			foreach (is_array($item->categories ?? null) ? $item->categories : [] as $category) {
+				if (is_object($category) && is_string($category->name ?? null) && trim($category->name) !== '') {
+					$tags[] = trim($category->name);
+				}
 			}
 
-			// Extract metadata
-			$titleNode = $card->getElementsByTagName('span')->item(0);
-			$title = $titleNode instanceof DOMElement ? trim($titleNode->textContent) : '';
-			$image = $card->getElementsByTagName('img')->item(0);
-			$thumbnailUrl = $image instanceof DOMElement ? $image->getAttribute('src') : '';
-			if ($title === '' || $thumbnailUrl === '') {
-				Log::write("Skipping OpenHDRI asset at $url due to missing title or thumbnail", level: LogLevel::WARNING);
-				continue;
-			}
+			$thumbnailUrl = trim($item->thumb);
 			if (str_starts_with($thumbnailUrl, '/')) {
 				$thumbnailUrl = self::BASE_URL . $thumbnailUrl;
 			}
@@ -89,30 +90,10 @@ class CreatorLogicOpenHdri extends CreatorLogic
 				}
 			}
 
-			// Fetch the asset detail page to extract tags
-			$detail = new WebItemReference($url)->fetch()->parseAsDomDocument();
-			if ($detail === null) {
-				throw new RuntimeException("Could not fetch OpenHDRI asset details from $url");
-			}
-			$detailXpath = new DOMXPath($detail);
-			$tagNodes = $detailXpath->query('//a[starts-with(@href, "/t/")] | //div[div[normalize-space(.)="Categories:"]]//a[starts-with(@href, "/c/")]');
-			$tags = [];
-			if ($tagNodes !== false) {
-				foreach ($tagNodes as $tagNode) {
-					if (!$tagNode instanceof DOMElement) {
-						continue;
-					}
-					$tag = trim($tagNode->textContent);
-					if ($tag !== '') {
-						$tags[] = $tag;
-					}
-				}
-			}
-
 			$assets[] = new ScrapedAsset(
 				id: null,
 				creatorGivenId: null,
-				title: $title,
+				title: trim($item->title),
 				url: $url,
 				type: AssetType::HDRI,
 				creator: $this->creator,
