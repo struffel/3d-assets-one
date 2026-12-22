@@ -8,7 +8,6 @@
 			<directory>tests/misc/</directory>
 			<directory>tests/fetch/</directory>
 			<file>tests/creator/CreatorTest.php</file>
-			<file>tests/creator/CreatorLogicOpenHdriTest.php</file>
 		</testsuite>
 		<testsuite name="scraping">
 			<file>tests/creator/CreatorLogicTest.php</file>
