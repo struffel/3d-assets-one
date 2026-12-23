@@ -17,30 +17,34 @@ require_once $_SERVER['DOCUMENT_ROOT'] . '/../include/init.php';
 	<main>
 		<h2>What is 3Dassets.one?</h2>
 		<p>
-			3Dassets.one is a search engine that combines the libraries of many independent CG asset websites like Poly Haven, ambientCG and others and allows you to look for the right texture, HDRI or model without having to open half a dozen browser tabs.
+			3Dassets.one is a search engine that combines the libraries of many independent CG asset websites like Polyhaven, ambientCG, OpenHDRI and others.
+			Roughly 15,000 monthly users utilize the site to find the right texture, HDRI or model without having to open a dozen browser tabs.
 		</p>
 		<p>
-			The site automatically polls the websites of all creators for new assets and automatically lists them. You can filter the results by creator or using keywords, categories and licenses. When clicking on an asset you will be redirected to the creators website.
-			3Dassets.one does not copy, archive or re-upload the assets.
+			The site automatically indexes the websites of all creators for new assets and automatically lists them.
+			You can filter the results by creator or using keywords, categories and licenses. If you find an asset that you like, you are redirected to the creator's website.
+			3Dassets.one does not copy, archive or re-upload the assets themselves.
 		</p>
 		<h2>Can I get my assets listed?</h2>
 		<p>
-			Yes, you can submit your assets, but there are a few requirements:
+			3Dassets.one is generally open for new indexing suggestions.
+			Whether to index a site or not is decided on a case-by-case basis, but the following criteria are usually required:
 		<ul>
-			<li><strong>Your collection must already be available on the internet.</strong>
-				You don't need to have your own website with a custom domain, a page on Gumroad, Sketchfab or other platforms works as well.</li>
-			<li><strong>The assets must be available for free.</strong>
-				There are no precise restrictions regarding the exact license, but 3Dassets.one currently does not list paid models.</li>
-			<li><strong>Your collection should have at least ~20 assets.</strong></li>
-			<li><strong>Every asset must be adressable individually using a unique URL.</strong>
+			<li><strong>Your assets should be human-made.</strong> Assets that were created primarily via either a machine learning based image/mesh generation model or by connecting AI agents to existing DCC applications are not accepted.</li>
+			<li><strong>Your collection must already be available on the internet and can be linked to.</strong> You don't need to have your own website with a custom domain. A page on Gumroad, Sketchfab or other platforms works as well.</li>
+			<li><strong>The assets must be available for free.</strong> There are no precise restrictions regarding the exact license, but 3Dassets.one currently does not list paid models.</li>
+			<li><strong>Your collection should have at least ~50 assets.</strong> This criterion is not always strictly enforced if the collection is visibly growing, but it avoids clutter from many tiny contributors.</li>
+			<li><strong>Every asset should be addressable individually using a unique URL.</strong>
 				The URL should ideally point to a dedicated page for just this asset:
 				<pre>https://example.com/assets/bricks01</pre>
-				But it can also use anchor tags:
+				But it can also use anchor tags if all assets are listed on one large page instead of sub-pages:
 				<pre>https://example.com/assets#bricks01</pre>
 				This rule means that asset packs (which bundle multiple materials/models/HDRIs in one download) cannot be supported.<br>
 			</li>
 		</ul>
-		If your asset collection fulfills these criterias you can write to <strong>info [at] 3Dassets.one</strong> to discuss an integration.
+		If your asset collection fulfills these criteria you can write to <strong>info [at] 3Dassets.one</strong> to discuss an integration.
+		Alternatively, you can also submit a pull request on <a href="https://github.com/struffel/3d-assets-one">GitHub</a> to speed up the integration process, though the same rules still apply in this case.
+		<em>Due to the influx of requests regarding AI generated content, messages violating the no-AI criterion may go unanswered.</em>
 		</p>
 		<h2>API</h2>
 		<p>
