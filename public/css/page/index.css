@@ -94,6 +94,10 @@ main {
 		}
 	}
 
+	.asset-box.new-asset {
+		border-color: #CB6CE6;
+	}
+
 
 
 	.asset-box:hover {

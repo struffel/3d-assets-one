@@ -53,9 +53,11 @@ foreach (Creator::cases() as $c) {
 
 /**
  * @var StoredAsset $a */
-foreach ($assets as $a) { ?>
-
-	<div class="asset-box">
+foreach ($assets as $a) {
+	$assetTimestamp = $a->date->getTimestamp();
+	$isNew = ($assetTimestamp !== false && $assetTimestamp >= strtotime('-3 days') && $assetTimestamp <= time());
+?>
+	<div class="asset-box <?= $isNew ? 'new-asset' : '' ?>">
 		<a target="_blank" href="/go?id=<?= $a->id ?>">
 			<img class="asset-creator-image only-hover" title="<?= $a->creator->title() ?>" width="32" height="32" src="/static/creator/<?= $a->creator->value ?>.png">
 			<span class="asset-name only-hover">
