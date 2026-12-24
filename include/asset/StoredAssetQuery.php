@@ -13,6 +13,7 @@ use log\LogLevel;
 class StoredAssetQuery
 {
 
+	// Exponent used in the popularity score formula. Higher values make the score decay faster over time.
 	const EXPONENT = 1.40;
 
 	/**
