@@ -24,6 +24,9 @@ class EditorRow
 					<img height="48" width="48" class="asset-image" alt="<?= $asset->title ?>" src="<?= $asset->getThumbnailUrl(ThumbnailFormat::JPG_64_FFFFFF) ?>">
 				</a>
 			</div>
+			<div class="editor-row-clicks">
+				<?= $asset->clicks ?> cl.
+			</div>
 			<div class="editor-row-id">
 				<input readonly type="text" name="id" value="<?= $asset->id ?>">
 			</div>
