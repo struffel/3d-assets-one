@@ -232,7 +232,7 @@ class StoredAssetQuery
 				AssetSorting::LEAST_TAGGED => " ORDER BY (SELECT COUNT(*) FROM Tag WHERE Tag.id = Asset.id) ASC ",
 				AssetSorting::MOST_TAGGED => " ORDER BY (SELECT COUNT(*) FROM Tag WHERE Tag.id = Asset.id) DESC ",
 				AssetSorting::LATEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation DESC, RAND() ",
-								AssetSorting::OLDEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation ASC, RAND() "
+				AssetSorting::OLDEST_VALIDATION_SUCCESS => " ORDER BY lastSuccessfulValidation ASC, RAND() "
 			};
 		}
 
@@ -315,6 +315,7 @@ class StoredAssetQuery
 				url: $row['url'],
 				date: new DateTime($row['date']),
 				tags: $tags,
+				clicks: intval($row['clicks']),
 				type: AssetType::from($row['typeId']),
 				creator: Creator::from($row['creatorId']),
 				lastSuccessfulValidation: new DateTime($row['lastSuccessfulValidation'] ?? '1970-01-01 00:00:00'),

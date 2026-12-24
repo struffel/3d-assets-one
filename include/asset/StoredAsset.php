@@ -27,7 +27,8 @@ class StoredAsset extends Asset
 	 * @param DateTime $date 
 	 * @param AssetType $type 
 	 * @param Creator $creator 
-	 * @param array<string> $tags 
+	 * @param array<string> $tags
+	 * @param int $clicks 
 	 * @param StoredAssetStatus $status 
 	 * @param null|DateTime $lastSuccessfulValidation 
 	 * @return void 
@@ -41,6 +42,7 @@ class StoredAsset extends Asset
 		AssetType $type,
 		Creator $creator,
 		array $tags = [],
+		public int $clicks = 0,
 		public StoredAssetStatus $status = StoredAssetStatus::ACTIVE,
 		public ?DateTime $lastSuccessfulValidation = NULL,
 	) {
